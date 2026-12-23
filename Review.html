@@ -9,12 +9,13 @@ section{margin:18px 0;padding:18px;border:1px solid #30434c;border-radius:10px;b
 </style>
 <header><b>GTA ACE MEDICAL &nbsp; / &nbsp; DIAGNOSTIC PROTOTYPE</b><label class="pick">Open vise.log<input id="file" type="file" hidden></label></header>
 <h1>Did that hit leave a fresh signal?</h1>
-<p>Compare health, armor and the last bone with what you saw. A bone can outlast a hit. A single sample can hide several impacts. The examples below are simulated. Open a local trace to review your own play.</p>
+<p>Compare motion, health and the last bone with what you saw. A bone can outlast a hit. The examples are simulated. Open a local trace for vehicle and fall readings.</p>
 <small id="msg" role="status"></small>
 <section><div class="row"><b id="origin"></b><small id="stamp"></small></div><div id="stats"></div><p id="what"></p><small id="detail"></small></section>
 <div id="sandbox"><h2>Try a sequence</h2><div id="free" class="row"></div>
 <section><h2>Guided comparisons</h2><nav id="tabs"></nav><p id="guide"></p><div class="row" id="steps"></div></section></div>
 <section><header><h2>Trace</h2><div class="row"><button id="back">← Previous</button><button id="next">Next →</button><button id="reset">Reset to demo</button></div></header>
+<nav id="jumps" hidden><button id="earlier">← Earlier cue</button><button id="later">Later cue →</button><button id="lastMark">Last marker</button><small>Jump to contact, motion cues, HP or armor changes and markers.</small></nav>
 <div id="review"></div>
 <div id="judge" hidden><p>Compare this row with the observed event. Mark missed hits on the nearest row. Notes stay here until you export or reset.</p>
 <div class="row"><select id="verdict" aria-label="Observation"><option>Unreviewed</option><option>Match</option><option>Wrong region</option><option>Missed</option><option>Ambiguous</option><option>Control</option></select><input id="note" placeholder="What happened in the game?" aria-label="Observation notes"><button id="save">Export reviewed rows</button></div></div>
@@ -42,9 +43,14 @@ const Probe=(()=>{
    if(line.includes("ACE-START "))run++
    const data=line.split("ACE1 ")[1]
    if(!data)continue
-   const [ms,frame,epoch,mark,trial,event,hp,dh,a,da,bone,state,flags,actor,age,dt,tag,guess="unknown"]=data.trim().split(/\s+/)
+   const [ms,frame,epoch,mark,trial,event,hp,dh,a,da,bone,state,flags,actor,age,dt,tag,guess="unknown",version,bits,cue,...values]=data.trim().split(/\s+/)
    if(!tag||!/^[01?]{5}$/.test(flags)||![ms,frame,epoch,mark,hp,dh,a,da,age,dt].every(x=>Number.isFinite(+x)))continue
-   rows.push({run,ms:+ms,frame:+frame,epoch:+epoch,mark:+mark,trial,event,hp:+hp,dh:+dh,a:+a,da:+da,bone,state,flags,actor,age:+age,dt:+dt,tag,guess})
+   let physics
+   if(version==="P2" && /^[01?]{5}$/.test(bits) && values.length===10){
+    const [gameMs,beforeMps,speedMps,decelMps2,body,bodyChange,verticalMps,heightM,dropM,fastestMps]=values.map(v=>Number.isFinite(+v)?+v:null)
+    physics={bits,cue,gameMs,beforeMps,speedMps,decelMps2,body,bodyChange,verticalMps,heightM,dropM,fastestMps}
+   }
+   rows.push({run,ms:+ms,frame:+frame,epoch:+epoch,mark:+mark,trial,event,hp:+hp,dh:+dh,a:+a,da:+da,bone,state,flags,actor,age:+age,dt:+dt,tag,guess,physics})
   }
   return rows
  }
@@ -69,6 +75,13 @@ const cases=[
 let rows=[],index=0,live=false
 function button(parent,label,fn){const b=document.createElement("button");b.textContent=label;b.onclick=fn;el(parent).append(b);return b}
 function signed(x){return (x>0?"+":"")+Number(x.toFixed(5))}
+const num=(x,scale=1,digits=1)=>x==null?"?":(x*scale).toFixed(digits)
+const cue=r=>r.physics?.cue && r.physics.cue!=="-" ? r.physics.cue : ""
+const important=r=>!!(cue(r)||r.dh||r.da||r.tag==="mark")
+function jump(start,step,criterion){
+ for(let i=start;i>=0&&i<rows.length;i+=step)if(criterion(rows[i]))return i
+ return -1
+}
 function select(i){
  index=i
  const r=rows[i], parts=r.guess.split("/")
@@ -76,7 +89,22 @@ function select(i){
  el("stamp").textContent=(r.ms/1000).toFixed(3)+"s  ·  Frame "+r.frame+"  ·  "+r.trial+"  ·  #"+r.mark+(r.tag==="mark"?" marked":"")+"  ·  "+r.event
  el("stats").replaceChildren()
  const flags=["Ped","Vehicle","Melee","Falling","In car"].map((s,k)=>s+(r.flags[k]==="1"?" +":r.flags[k]==="0"?" −":" ?"))
- for(const [key,value,sub] of [["Health",r.hp,"Change  "+signed(r.dh)],["Armor",+r.a.toFixed(5),"Change  "+signed(r.da)],["Candidate region",parts[0]+"?",parts.slice(1).join(" / ")||"Unmapped"],["Last bone",r.state,r.bone]]){
+ const cards=[["Health",r.hp,"Change  "+signed(r.dh)],["Armor",+r.a.toFixed(5),"Change  "+signed(r.da)],["Candidate region",parts[0]+"?",parts.slice(1).join(" / ")||"Unmapped"],["Last bone",r.state,r.bone]]
+ const m=r.physics
+ if(m){
+  const bit=k=>({"0":"No","1":"Yes","?":"?"})[m.bits[k]]
+  if(r.flags[4]==="1")cards.push(
+   ["Vehicle speed",num(m.speedMps,3.6)+" km/h","Previous tick  "+num(m.beforeMps,3.6)+" km/h"],
+   ["Deceleration",num(m.decelMps2)+" m/s²","Game interval  "+num(m.gameMs,1,0)+" ms"],
+   ["Vehicle body",num(m.body,1,6),"Change  "+num(m.bodyChange,1,6)],
+   ["Vehicle contact",bit(0),cue(r)||"No new cue"])
+  else cards.push(
+   ["Vertical speed",num(m.verticalMps)+" m/s","Fastest descent  "+num(m.fastestMps)+" m/s"],
+   ["Drop from peak",num(m.dropM)+" m","Above ground  "+num(m.heightM)+" m"],
+   ["Airborne",bit(2),"Landing  "+bit(4)+"  ·  Ragdoll  "+bit(3)],
+   ["Player contact",bit(1),cue(r)||"No new cue"])
+ }
+ for(const [key,value,sub] of cards){
   const d=document.createElement("div")
   for(const [tag,text] of [["small",key],["strong",value],["small",sub]]){const n=document.createElement(tag);n.textContent=text;d.append(n)}
   el("stats").append(d)
@@ -85,11 +113,19 @@ function select(i){
  el("detail").textContent=flags.join("   ·   ")+"   /   Source "+r.actor+"   /   Bone change "+(r.age<0?"unseen":r.age+" ms ago")+"   /   Sample gap "+r.dt+" ms"
  el("back").disabled=i===0;el("next").disabled=i===rows.length-1
  el("judge").hidden=!live;el("sandbox").hidden=live
+ el("jumps").hidden=!live
+ if(live){
+  for(const [id,target] of [["earlier",jump(i-1,-1,important)],["later",jump(i+1,1,important)],["lastMark",jump(rows.length-1,-1,x=>x.tag==="mark")]]){
+   el(id).disabled=target<0;el(id).onclick=()=>select(target)
+  }
+ }
  el("verdict").value=r.verdict||"Unreviewed";el("note").value=r.note||""
  el("review").replaceChildren()
  for(let k=Math.max(0,i-25);k<Math.min(rows.length,i+26);k++){
   const x=rows[k]
-  let b=button("review",(k+1)+"/"+rows.length+"   "+(x.ms/1000).toFixed(2)+"s   "+x.trial+"  "+x.event+"   HP "+signed(x.dh)+"   Armor "+signed(x.da)+"   "+x.guess.split("/")[0]+"?   "+x.state+(x.tag==="mark"?"   ◆":""),()=>select(k))
+  const m=x.physics
+  const motion=m?(x.flags[4]==="1"?num(m.speedMps,3.6)+" km/h":num(m.verticalMps)+" m/s vertical"):""
+  let b=button("review",(k+1)+"/"+rows.length+"   "+(x.ms/1000).toFixed(3)+"s   "+x.trial+"  "+x.event+"   HP "+signed(x.dh)+"   Armor "+signed(x.da)+"   "+x.guess.split("/")[0]+"?   "+x.state+"  "+motion+"  "+cue(x)+(x.tag==="mark"?"   ◆":""),()=>select(k))
   b.classList.toggle("on",i===k)
  }
  const box=el("review");box.scrollTop=box.querySelector(".on").offsetTop-box.firstChild.offsetTop-90

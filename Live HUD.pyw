@@ -43,6 +43,29 @@ window = user.GetParent(root.winfo_id())
 user.SetWindowLongW(window,-20,user.GetWindowLongW(window,-20) | 0x080800A0)
 visible, builtin, active = True, False, False
 history, last, epoch, pending = [], 0, None, ""
+def value(raw, scale=1, digits=1):
+    return "?" if raw=="?" else f"{float(raw)*scale:.{digits}f}"
+
+def movement(fields, occupied):
+    if fields[18:19] != ["P2"] or len(fields)<31:
+        return [], ""
+    bits,cue,dt,old,speed,decel,body_hp,db,vz,height,drop,fast = fields[19:31]
+    if occupied:
+        info = [
+            f"Speed {value(speed,3.6)} km/h   Decel {value(decel)} m/s²",
+            f"Body {value(body_hp,1,4)}   Change {value(db,1,4)}   Contact {bits[0]}"
+        ]
+    else:
+        info = [
+            f"Vertical {value(vz)} m/s   Above ground {value(height)} m",
+            f"Drop {value(drop)} m   Fastest vertical {value(fast)} m/s"
+        ]
+    info.append(f"Air {bits[2]}   Ragdoll {bits[3]}   Land {bits[4]}   Ped contact {bits[1]}")
+    if cue=="-":
+        return info, ""
+    if occupied:
+        return info, f"{cue} {value(old,3.6,0)}>{value(speed,3.6,0)} km/h"
+    return info, f"{cue}  {value(drop)} m"
 def consume(line):
     global visible, builtin, active, history, last, epoch
     if "ACE-START " in line:
@@ -65,16 +88,22 @@ def consume(line):
         guess = fields[17].split("/")[0] if len(fields)>17 else "unknown"
         if epoch != series:
             history, epoch = [], series
-        if event in ("loss","gain","mixed","armor","refill") or tag=="mark":
-            history = [f"{int(ms)/1000:6.1f}s {event:6} HP {dh:>4} A {float(da):+5.1f} {guess}? {state}"] + history[:2]
+        info, cue = movement(fields,flags[4]=="1")
+        if event in ("loss","gain","mixed","armor","refill") or tag=="mark" or cue:
+            detail = cue or f"{event}  A {float(da):+5.1f} {guess}? {state}"
+            if tag=="mark":
+                detail = f"#{mark} "+detail
+            history = [f"{int(ms)/1000:6.1f}s HP {dh:>4} {detail}"[:50]] + history[:2]
         last = time.monotonic()
-        title.config(text=f"ACE   /   {case.upper()}    #{mark}     {int(ms)/1000:.1f}s")
+        name = "ACE 2" if info else "ACE"
+        title.config(text=f"{name}  /  {case.upper()}    #{mark}     {int(ms)/1000:.1f}s")
         labels = ["ped","car","melee","fall","in car"]
         cues = [s+("?" if v=="?" else "") for s,v in zip(labels,flags) if v!="0"]
         body.config(text="\n".join([
             f"Health {hp}   Armor {float(a):.1f}   Source {actor}",
             f"Bone {bone}   Candidate {guess}?",
             "Flags   "+(", ".join(cues) or "none"),
+            *info,
             *(history or ["Waiting for a change"])
         ]))
 def update():
@@ -87,14 +116,14 @@ def update():
     for line in data:
         if "ACE" in line:
             consume(line)
-    if builtin or not active:
+    if builtin or (not active and not pending and time.monotonic()-last>1):
         root.destroy()
         return
-    if visible and user.GetForegroundWindow() == hwnd:
+    if active and visible and user.GetForegroundWindow() == hwnd:
         rect = wintypes.RECT()
         user.GetWindowRect(hwnd,c.byref(rect))
         if time.monotonic()-last > 9:
-            title.config(text="ACE   /   Waiting for game ticks")
+            title.config(text="ACE   /   Paused or waiting for game ticks")
         if not root.winfo_ismapped():
             root.geometry(f"+{max(rect.left+32,0)}+{max(rect.top+80,0)}")
             root.deiconify()

@@ -2,8 +2,8 @@
 -- Can a change of last damage bone and context identify a fresh hit?
 -- Observe only. Never clear damage flags, modify the player or touch a save.
 local native = vise.native
-local cases = {"free", "left-arm", "right-leg", "repeat", "burst", "melee", "fall",
-    "after-shot", "vehicle-strike", "crash", "armor", "healing", "idle"}
+local cases = {"free", "crash", "fall", "vehicle-strike", "after-shot",
+    "left-arm", "right-leg", "repeat", "burst", "melee", "armor", "healing", "idle"}
 local trial, mark, epoch, frame = 1, 0, 0, 0
 local visible, painted, announced = true, false, false
 local lastActor, actorNumber = nil, 0
@@ -14,8 +14,8 @@ local errors = {}
 local start = vise.perf.now_ms()
 
 local function read(name, sig, ...)
-    local ok, value = pcall(native.call, name, sig, ...)
-    if ok then return value end
+    local ok, value, y, z = pcall(native.call, name, sig, ...)
+    if ok then return value, y, z end
     if not errors[name] then
         errors[name] = true
         vise.log("ACE-READ " .. name .. " " .. tostring(value))
@@ -66,13 +66,94 @@ local function flag(value)
     return if value then "1" else "0"
 end
 
+local function number(n, fmt)
+    if n == nil then return "?" end
+    return string.format(fmt or "%.3f", n)
+end
+
+-- Compare samples only within one continuous stretch and the same vehicle.
+-- The triggers below control log density. They never classify an injury.
+local burstUntil = 0
+local function motion(ped, inCar, falling, ms)
+    local p = previous and previous.motion
+    local m = {clock=read("MISC::GET_GAME_TIMER","->i32")}
+    local _, _, vz = read("ENTITY::GET_ENTITY_VELOCITY","h,i32->v3",ped,-1)
+    local _, _, z = read("ENTITY::GET_ENTITY_COORDS","h,b->v3",ped,true)
+    m.vz, m.z = vz, z
+    m.height = read("ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND","h,b->f32",ped,false)
+    local air = read("ENTITY::IS_ENTITY_IN_AIR","h->b",ped)
+    local rag = read("PED::IS_PED_RAGDOLL","h->b",ped)
+    local land = read("PED::IS_PED_LANDING","h->b",ped)
+    local touch = read("ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING","h->b",ped)
+    local dt = p and m.clock and p.clock and m.clock - p.clock
+    if dt and dt >= 0 and dt <= 250 and ms - previous.ms <= 250 then
+        m.dt = dt
+    else
+        p = nil
+    end
+    local cues = {}
+    if inCar then
+        local v = read("PED::GET_VEHICLE_PED_IS_USING","h,b->h",ped,false)
+        if v and native.handle_valid(v) and read("ENTITY::DOES_ENTITY_EXIST","h->b",v) then
+            m.vehicle = v
+            m.speed = read("ENTITY::GET_ENTITY_SPEED","h->f32",v)
+            m.body = read("VEHICLE::GET_VEHICLE_BODY_HEALTH","h->f32",v)
+            m.contact = read("ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING","h->b",v)
+            if p and p.vehicle == v then
+                if m.contact and p.contact == false then table.insert(cues,"contact") end
+                m.before = p.speed
+                if m.speed and p.speed then
+                    local drop = p.speed - m.speed
+                    if dt > 0 then m.decel = drop * 1000 / dt end
+                    if drop >= 2 then table.insert(cues,"slowdown") end
+                end
+                if m.body and p.body then
+                    m.db = m.body - p.body
+                    if m.db <= -0.001 then table.insert(cues,"body-loss") end
+                end
+            end
+        end
+    end
+    m.bits = flag(m.contact)..flag(touch)..flag(air)..flag(rag)..flag(land)
+    -- Measure vertical displacement from a local peak, not altitude above sea level.
+    -- Retain the maximum and fastest descent briefly after touchdown.
+    if inCar == false then
+        m.flight = air or falling or (vz and vz < -2) or false
+        if m.flight and p and not p.flight then table.insert(cues,"air-start") end
+        if p and p.flight and not m.flight then table.insert(cues,"air-end") end
+        if p and rag and p.rag == false then table.insert(cues,"ragdoll") end
+        if p and land and p.land == false then table.insert(cues,"landing") end
+        local ongoing = p and p.peak and (p.flight or (not m.flight and ms <= p.untilMs))
+        if ongoing or (m.flight and z) then
+            m.untilMs = if m.flight then ms+2000 else p.untilMs
+            m.peak = if ongoing then p.peak else math.max(z, if p and p.onFoot and p.z then p.z else z)
+            if m.flight and z then m.peak = math.max(m.peak,z) end
+            m.drop = if ongoing then p.drop else 0
+            m.fast = if ongoing then p.fast else nil
+            if m.flight or (p and p.flight) then
+                if z then m.drop = math.max(m.drop,m.peak-z) end
+                if vz then m.fast = math.min(m.fast or 0,vz) end
+            end
+        end
+    end
+    m.onFoot, m.rag, m.land = inCar == false, rag, land
+    m.cue = if #cues > 0 then table.concat(cues,"+") else "-"
+    m.edge = p and (m.bits ~= p.bits or p.vehicle ~= m.vehicle or (m.db and math.abs(m.db) > 0.00001))
+    if m.cue ~= "-" then burstUntil = ms + 750 end
+    m.interval = if ms < burstUntil or m.flight then 35
+        elseif inCar and (not m.speed or m.speed > 0.1) then 150
+        elseif inCar or rag or m.peak then 500 else 5000
+    return m
+end
+
 local function gap(reason)
     if lost ~= reason then vise.log("ACE-GAP " .. reason .. " frame=" .. frame) end
     previous, lost = nil, reason
+    burstUntil = 0
     lines = {"Waiting / " .. reason}
 end
 
-vise.log("ACE-START v1 | F7 case | F8 mark | F9 HUD")
+vise.log("ACE-START v2 | F7 case | F8 mark | F9 HUD")
 vise.on_tick(function()
     frame += 1
     if painted and not announced then
@@ -111,11 +192,13 @@ vise.on_tick(function()
         lastActor = source
         actor = if native.handle_valid(source) then (if source == ped then "self" else "other-" .. actorNumber) else "none"
     end
+    local falling = read("PED::IS_PED_FALLING","h->b",ped)
+    local inCar = read("PED::IS_PED_IN_ANY_VEHICLE","h,b,b,b->b",ped,false,false,false)
+    local m = motion(ped,inCar,falling,ms)
     local flags = flag(read("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ANY_PED","h->b",ped))
         .. flag(read("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ANY_VEHICLE","h->b",ped))
         .. flag(read("PED::IS_PED_IN_MELEE_COMBAT","h->b",ped))
-        .. flag(read("PED::IS_PED_FALLING","h->b",ped))
-        .. flag(read("PED::IS_PED_IN_ANY_VEHICLE","h,b,b,b->b",ped,false,false,false))
+        .. flag(falling) .. flag(inCar)
 
     local nextCase = vise.input.just_pressed("F7")
     if nextCase then trial = trial % #cases + 1 end
@@ -134,31 +217,38 @@ vise.on_tick(function()
     elseif da > 0 then event = "refill"
     elseif changed then event = "bone"
     elseif flags ~= previous.flags or source ~= previous.source then event = "context"
-    elseif marked then event = "mark" end
+    elseif marked then event = "mark"
+    elseif m.cue ~= "-" or m.edge then event = "motion" end
 
     if dh < 0 or da < 0 then lastLoss = ms end
-    if event ~= "sample" or ms - lastLogged >= 5000 then
+    if event ~= "sample" or marked or ms - lastLogged >= m.interval then
         lastLogged = ms
-        vise.log(string.format("ACE1 %d %d %d %d %s %s %d %+.0f %.5f %+.5f %s %s %s %s %d %d %s %s",
+        local physics = table.concat({"P2",m.bits,m.cue,number(m.dt,"%d"),number(m.before),
+            number(m.speed),number(m.decel),number(m.body,"%.6f"),number(m.db,"%.6f"),
+            number(m.vz),number(m.height),number(m.drop),number(m.fast)}, " ")
+        vise.log(string.format("ACE1 %d %d %d %d %s %s %d %+.0f %.5f %+.5f %s %s %s %s %d %d %s %s %s",
             ms,frame,epoch,mark,cases[trial],event,hp,dh,armor,da,bone,status,flags,actor,
             if lastBoneChange then ms-lastBoneChange else -1, if previous then ms-previous.ms else 0,
-            if marked then "mark" else "-",guess))
+            if marked then "mark" else "-",guess,physics))
     end
-    if dh ~= 0 or da ~= 0 or marked then
-        table.insert(recent,1,string.format("%6.1fs   %-7s HP %+d   A %+.2f   %s  %s",
-            ms/1000,event,dh,da,bone,status))
+    if dh ~= 0 or da ~= 0 or marked or m.cue ~= "-" then
+        table.insert(recent,1,string.format("%6.1fs  %s  HP %+d  %s",
+            ms/1000,if marked then "mark" else event,dh,if m.cue ~= "-" then m.cue else guess))
         recent[4] = nil
     end
     local age = if lastLoss then string.format("%.1fs ago",(ms-lastLoss)/1000) else "none"
     lines = {
-        string.format("ACE   /   HIT PROBE     %s   #%d     %.1fs", cases[trial],mark,ms/1000),
+        string.format("ACE 2   /   %s   #%d     %.1fs", cases[trial],mark,ms/1000),
         string.format("Health %d     Armor %.2f     Last loss %s",hp,armor,age),
         "Bone   " .. bone .. "   Candidate? " .. guess,
         "Ped  Car  Melee  Fall  InCar    " .. flags .. "    Source " .. actor,
+        if inCar then "Speed "..number(m.speed and m.speed*3.6,"%.1f").." km/h   Decel "..number(m.decel,"%.1f").." m/s^2   Body "..number(m.body)
+            else "Vertical "..number(m.vz).." m/s   Height "..number(m.height).." m   Drop "..number(m.drop).." m",
+        "Car contact / Ped contact / Air / Ragdoll / Land    "..m.bits,
         recent[1] or "Waiting for a change",recent[2] or "",recent[3] or "",
         "F7  Next case       F8  Mark       F9  Hide"
     }
-    previous = {ped=ped,model=model,hp=hp,armor=armor,ms=ms,bone=bone,flags=flags,source=source,guess=guess}
+    previous = {ped=ped,model=model,hp=hp,armor=armor,ms=ms,bone=bone,flags=flags,source=source,guess=guess,motion=m}
 end)
 
 vise.on_unload(function() vise.log("ACE-STOP") end)
@@ -168,7 +258,7 @@ vise.ui.on_hud(function()
     vise.ui.draw_rect(24,54,470,14+20*#lines,0.025,0.045,0.065,0.87,6)
     vise.ui.draw_rect(24,54,3,14+20*#lines,0.21,0.87,0.77,1,1)
     for i,line in ipairs(lines) do
-        local accent = i == 1 or i == 8
+        local accent = i == 1 or i == #lines
         vise.ui.draw_text(37,42+20*i,line,if accent then 0.35 else 0.93,0.95,0.9,1)
     end
     painted = true
