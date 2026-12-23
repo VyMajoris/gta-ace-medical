@@ -10,6 +10,7 @@ body{margin:0;background:radial-gradient(ellipse at 42% 20%,#193036,transparent 
 button,select{font:inherit;border:none;cursor:pointer;background:#1c3035;color:inherit;border-radius:var(--r);padding:9px 13px;font-weight:600;transition:background .12s}
 button:hover,select:hover{background:#2c4449}
 button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--amber);outline-offset:2px;z-index:2}
+dialog button:focus{outline:3px solid var(--amber);outline-offset:2px}
 button:disabled{opacity:.52;cursor:default}
 h1,h2,h3,p{margin:0}h1{font-size:25px;letter-spacing:-.8px}h2{font-size:26px;letter-spacing:-.6px}h3{font-size:17px}
 small,.muted{color:var(--muted);font-weight:400}small{display:block;font-size:13px}
@@ -179,13 +180,13 @@ function begin(confirm=false){
  if(!confirm&&item>=7&&(repeat||at().tq!==null))return show('confirm')
  if(item!==5)s.kit[item]--
  s.jobs={...p,end:s.t+p.seconds,region:sel}
- log(`${regions[sel]} · Started ${names[item]}${item===5?'':' · reserved'}`)
+ log(`${regions[sel]} · Started ${names[item]}${item===5?'':' · 1 reserved · '+s.kit[item]+' available'}`)
  run(true)
 }
 function cancel(reason='Cancelled'){
  let j=s.jobs;if(!j)return
  if(j.id!==5)s.kit[j.id]++
- s.jobs=null;log(`${reason} · ${names[j.id]} · ${regions[j.region]}${j.id===5?' · still fitted':' · refunded'}`)
+ s.jobs=null;log(`${reason} · ${names[j.id]} · ${regions[j.region]}${j.id===5?' · still fitted':' · 1 refunded · '+s.kit[j.id]+' available'}`)
 }
 function complete(){
  let j=s.jobs,r=s.regions[j.region],id=j.id,msg=names[id]
@@ -204,7 +205,10 @@ function complete(){
  }else{
   s.meds.push({region:sel,id,start:r.tq!==null?null:s.t});msg+=r.tq!==null?' · delayed':' · taking effect'
  }
- s.jobs=null;log(`${regions[sel]} · ${msg}`)
+ let cost=id===6?'Surgical kit returned':id===5?'Tourniquet returned':id===4?'1 fitted':'1 spent'
+ if(id===5)msg='Bleeding control removed'
+ if(id===4)msg=names[id]
+ s.jobs=null;log(`${regions[j.region]} · ${msg} · ${cost} · ${s.kit[id===5?4:id]} available`)
  if(!total())s.fraction=0
 }
 function run(value){running=value&&s.hp>0;last=performance.now();dirty=true}
@@ -346,11 +350,11 @@ function show(id){
  help:`<h2>Try it your way</h2><p>This is a throwaway simulation. The clock starts paused. Starting care or eating starts time. Closing an overlay keeps time moving. Pause or use the time jumps for inspection.</p>
  <p>Identify both wounds. Try a healthy region, start and cancel a dressing, then treat the arm. Check your remaining supplies and the leg. Try eating. In the delayed medication case, check what happens when you remove the tourniquet.</p>
  <p><b>Mouse</b> · Pick a region, select an item to preview it, then press the action button. Use Reset to restore the case.</p>
- <p><b>Keyboard</b> · W/S regions · Q/E categories · ↑/↓ items · Enter use · Esc cancel, close or reopen · H history · P pause · ←/→ layouts. Tab and Enter also work.</p>
+ <p><b>Keyboard</b> · M open/close · W/S regions · Q/E categories · ↑/↓ items · Enter use · Esc cancel or back · H history · P pause · ←/→ layouts. Warnings start on Back. Use ↑ to select Confirm and ↓ to go back.</p>
  <p><b>Standard controller</b> · D-pad left/right regions · up/down items · LB/RB categories · A confirm · B cancel/back · Y history · X pause. Press a button to connect. Use the bottom arrows to compare layouts.</p>
  <p>In the guided view, select a body region to continue. Use the steps to go back. A hidden tab pauses this demo. Closing care cancels an action. To simulate a hit interrupt, press I during treatment.</p>`,
  diagnostic:`<h2>Simulation state</h2><p>Snapshot of simulated values. Exact medication and reopening timers are for diagnostics only. No save writes.</p><pre>${JSON.stringify({view:'ABC'[layout],running,selected:regions[sel],item:names[item],lossPerSecond:total(),relief:relief(),functionRestored:epi(),stockOrder:names,bodyOrder:regions,woundTypes:woundName,...s},(k,v)=>typeof v==='number'?+v.toFixed(3):v,2)}</pre>`,
- confirm:`<h2>${names[item]} · ${regions[sel]}</h2>${at().tq!==null?'<p class="warn">Tourniquet fitted. This item will be spent now and delayed until removal on this limb.</p>':''}${s.meds.some(m=>m.id===item)?'<p class="warn">Already active or waiting. Another use spends a second item. Effects do not stack.</p>':''}<p>Continue with this item?</p>${btn('yes','Confirm use',0,'primary')}`,
+ confirm:`<h2>${names[item]} · ${regions[sel]}</h2>${at().tq!==null?'<p class="warn">Tourniquet fitted. Completing this action spends one item. Its effect waits until removal on this limb.</p>':''}${s.meds.some(m=>m.id===item)?'<p class="warn">Already active or waiting. Another use spends a second item. Effects do not stack.</p>':''}<p>Continue with this item?</p>${btn('yes','Confirm use',0,'primary')}`,
  closed:`<h2>Medical screen closed</h2><p>Simulated world · current health <strong id="closedhp">${s.hp}</strong> HP</p><p>Any unfinished action was cancelled. Time follows the simulation clock.</p>`
  }
  modal.innerHTML=`${contents[id]}<div class="row" style="margin-top:15px">${btn('dismiss',id==='confirm'?'Back without using':id==='closed'?'Reopen care':'Close')}</div>`
@@ -389,7 +393,17 @@ function action(a,v=0){
  dirty=true;view()
 }
 function key(k){
- if(modal.open){if(k==='Escape')action('back');else if(k==='Enter')action(dialog==='confirm'?'yes':'dismiss');return}
+ if(k==='m'){
+  if(dialog==='closed')return action('dismiss')
+  if(modal.open)dismiss()
+  cancel('Closed care');show('closed');return
+ }
+ if(modal.open){
+  if(k==='Escape')action('back')
+  else if(dialog==='confirm'&&(k==='ArrowUp'||k==='ArrowDown'))modal.querySelector(k==='ArrowUp'?'[data-do=yes]':'[data-do=dismiss]').focus()
+  else if(k==='Enter')action(dialog==='confirm'&&document.activeElement?.dataset.do==='yes'?'yes':'dismiss')
+  return
+ }
  if(k==='ArrowLeft'||k==='ArrowRight')return action('switch',k==='ArrowLeft'?-1:1)
  if(k==='w'||k==='s')return action('region',(sel+(k==='s'?1:5))%6)
  if(k==='e'||k==='q')return action('tab',(tab+(k==='e'?1:2))%3)
@@ -412,7 +426,7 @@ document.addEventListener('keydown',e=>{
  if(k==='Enter'&&(kbTab||modal.open)&&e.target.closest('[data-do]')){
   e.preventDefault();if(!e.repeat){let t=e.target.closest('[data-do]');action(t.dataset.do,+t.dataset.v)}return
  }
- if(!['w','s','q','e','i','p','h','Enter','Escape','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k))return
+ if(!['m','w','s','q','e','i','p','h','Enter','Escape','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k))return
  e.preventDefault();kbTab=false;if(e.repeat)return
  document.activeElement?.blur?.();key(k)
 })

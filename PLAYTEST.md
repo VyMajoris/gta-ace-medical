@@ -2,7 +2,7 @@
 
 Can you find both wounds, treat one and explain the result? This [medical screen experiment](https://github.com/VyMajoris/gta-ace-medical/issues/11) is disposable. Download [the HTML file](medical-screen-prototype.html) with GitHub’s **Download raw file** button and open it in a desktop browser. It runs offline without a game, dependencies or save writes. Reloading or resetting discards the trial.
 
-Use **← / →** or the floating bar to switch layouts while keeping the same patient. A starts with the body map, B ranks regions by current bleeding and C walks through location, treatment and review. To link directly to a layout, serve this directory with `python -m http.server 8764 --bind 127.0.0.1` and open `http://127.0.0.1:8764/medical-screen-prototype.html?variant=B`. Replace B with A or C as needed.
+**A, the body map, is the selected layout.** Use **← / →** or the floating bar to compare it with B, which ranks regions by bleeding, and C, which walks through location, treatment and review. The same patient carries across layouts. To link directly to a layout, serve this directory with `python -m http.server 8764 --bind 127.0.0.1` and open `http://127.0.0.1:8764/medical-screen-prototype.html?variant=A`. Replace A with B or C as needed.
 
 ## First pass
 
@@ -12,6 +12,7 @@ The clock starts paused for comparison. Treatment and eating start it. Use **P**
 
 | Action | Keyboard | Standard gamepad proposal |
 | --- | --- | --- |
+| Open / close | M | Shortcut pending live trial |
 | Region | W / S | D-pad left / right |
 | Category | Q / E | LB / RB |
 | Item | ↑ / ↓ | D-pad up / down |
@@ -20,7 +21,7 @@ The clock starts paused for comparison. Treatment and eating start it. Use **P**
 | Full history | H | Y |
 | Pause simulation | P | X |
 
-With a mouse, select a region and item, then click the action button. In a warning, use Tab to focus **Confirm use** and Enter to accept, or Esc to back out. Press **I** mid-action to simulate an interrupt without adding a new wound. Browser gamepad input needs a supported standard mapping and may require localhost and a button press.
+With a mouse, select a region and item, then click the action button. Warnings start on **Back without using**. Use ↑ or D-pad up to select **Confirm use**, then Enter or A to accept. Esc or B backs out. Press **I** mid-action to simulate an interrupt without adding a new wound. Browser gamepad input needs a supported standard mapping and may require localhost and a button press. The demo uses fixed bindings. Rebinding belongs to the game integration.
 
 ## Second pass · expected results
 
