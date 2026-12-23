@@ -1,0 +1,27 @@
+# Self-treatment on LMB with VISE 0.9.8
+
+**Feasible to prototype.** VISE has the drawing and input primitives for an original six-region medical screen. Start with keyboard and controller navigation. Direct mouse selection and behavior during game pauses still need live evidence. This review covers source and the installed LMB 0.8.1 bundle for game build 1.0.2.1. No gameplay test was run.
+
+## From injury to treatment
+
+| Player step | ACE3 reference behavior | Proposed MVP interaction |
+|---|---|---|
+| Examine | The menu can target the player. An update loop checks whether interaction remains valid and refreshes injuries, body image, actions and logs. [Open](https://github.com/acemod/ACE3/blob/2326e9426b7680e575708d8cb301c5518130e000/addons/medical_gui/functions/fnc_openMenu.sqf#L13-L29) · [Refresh](https://github.com/acemod/ACE3/blob/2326e9426b7680e575708d8cb301c5518130e000/addons/medical_gui/functions/fnc_menuPFH.sqf#L18-L60) | Open on the active protagonist. Show one GTA health value and a separate summary of active wounds. Eating can raise that value while the wounds remain. |
+| Choose a region | ACE3 totals local bleeding and distinguishes head, torso, each arm and each leg. Its image also carries fracture and tourniquet markers. [Body display](https://github.com/acemod/ACE3/blob/2326e9426b7680e575708d8cb301c5518130e000/addons/medical_gui/functions/fnc_updateBodyImage.sqf#L25-L118) | Draw a new body map beside six labeled rows. Use the protagonist’s left and right. Highlight the same region on both views and use text in addition to color. |
+| Choose care | ACE3 filters actions by category and condition, displays item information and warns about interference from a tourniquet. [Action buttons](https://github.com/acemod/ACE3/blob/2326e9426b7680e575708d8cb301c5518130e000/addons/medical_gui/functions/fnc_updateActions.sqf#L38-L82) | Show selected-region wounds, kit counts, available actions and reasons for disabled choices. Bind the pending action to the protagonist and region at confirmation. |
+| Wait or cancel | A timed action passes its context to separate completion and failure handlers. Failure returns a consumed item where applicable. [Treatment](https://github.com/acemod/ACE3/blob/2326e9426b7680e575708d8cb301c5518130e000/addons/medical_treatment/functions/fnc_treatment.sqf#L153-L173) · [Failure](https://github.com/acemod/ACE3/blob/2326e9426b7680e575708d8cb301c5518130e000/addons/medical_treatment/functions/fnc_treatmentFailure.sqf#L23-L32) | Display progress and a cancel command. Recheck the target before completion. Test interruption before deciding when supplies are spent. |
+| Review | The menu refreshes timestamped activity entries. [Activity log](https://github.com/acemod/ACE3/blob/2326e9426b7680e575708d8cb301c5518130e000/addons/medical_gui/functions/fnc_updateLogList.sqf#L19-L41) | Record region, action and outcome. Keep the second wound visible while reviewing the first. The mod owns the history and its save policy. |
+
+## What the runtime supports
+
+- **Screen and controls.** A custom focused screen gets update and draw callbacks. Use its text, image and hint primitives. Try arrows or D-pad to move, Enter or A to select, Backspace or B to cancel, Q/E or shoulder buttons to change tabs. The layout uses a 1080-unit height and aspect-dependent width. [VISE UI kit](https://github.com/letilav0/VISE/blob/v0.9.8/docs/ui/kit.md#L248-L296)
+- **Mouse.** The SDK names mouse buttons. I found no documented cursor position or region hit-testing in the kit’s control API. Preserve complete keyboard navigation. Treat clickable anatomy as an experiment. [Key definitions](https://github.com/letilav0/VISE/blob/v0.9.8/sdk/luau/vise.d.luau#L7261-L7285) · [Input binding](https://github.com/letilav0/VISE/blob/v0.9.8/scripts/lib/ui_kit_input.luau#L242-L254)
+- **Input ownership.** A competing kit screen can close this one. The kit blocks game actions while focused and guards held buttons on exit. A passive HUD has no such ownership. Test loss of focus as an interruption. [Focus and blocking](https://github.com/letilav0/VISE/blob/v0.9.8/scripts/lib/ui_kit.luau#L555-L616) · [HUD](https://github.com/letilav0/VISE/blob/v0.9.8/docs/ui/kit.md#L270-L279)
+- **Time.** Screen updates clamp elapsed time to 0.25 seconds per tick. A long stall can make a UI countdown disagree with elapsed gameplay. Drive the bar from treatment state. Do not infer world pause from input blocking or force a zero time scale. Timers disappear on script reload. [Tick](https://github.com/letilav0/VISE/blob/v0.9.8/scripts/lib/ui_kit.luau#L536-L555) · [Time-scale warning](https://github.com/letilav0/VISE/blob/v0.9.8/docs/luau-cookbook.md#L257) · [Timer lifecycle](https://github.com/letilav0/VISE/blob/v0.9.8/docs/luau-cookbook.md#L345-L373)
+
+## Evidence to collect with the owner
+
+1. At 16∶9 and ultrawide, select the left arm and right leg by keyboard and controller. Check that labels, markers and hit areas agree. If mouse coordinates are available, repeat at two resolutions after resizing.
+2. With both regions injured, cancel care on the arm, then finish it once. Verify kit counts, log entries and leg bleeding. Confirm the closing click or button never fires a weapon.
+3. During treatment, open another menu, pause, lose focus, enter a cutscene, switch protagonist and reload in separate trials. Compare elapsed game time, bleeding, progress and remaining supplies. Agree which events cancel, suspend or continue the action before implementing the screen.
+
