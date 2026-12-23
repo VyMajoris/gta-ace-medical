@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hit probe • GTA ACE Medical</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1080px;background:#10191e;color:#edf3f4;font:16px/1.5 system-ui;padding:32px 22px}
+h1,h2,p{margin:0 0 12px}h1{letter-spacing:-1px;font-size:32px}h2{font-size:18px}p,small{color:#abbec6}header,nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header{justify-content:space-between;margin-bottom:14px}strong,small{display:block}b,.accent{color:#6ce6cd}header b{letter-spacing:2px;font-size:12px}
+button,.pick,select,input{background:#1a2a33;color:inherit;font:inherit;border:1px solid #3a515b;border-radius:6px;padding:7px 12px;cursor:pointer}button:hover,.pick:hover,button.on{border-color:#6ce6cd;color:#6ce6cd}button:disabled{opacity:.45;cursor:default}.pick,.primary{background:#6ce6cd;color:#0b2224;font-weight:650}.pick:hover,.primary:hover{background:#98f7e2;color:#0b2224}
+section{margin:18px 0;padding:18px;border:1px solid #30434c;border-radius:10px;background:#152229}#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:18px;margin:18px 0}strong{font-variant-numeric:tabular-nums;font-size:19px}#review{max-height:255px;overflow:auto}#review button{display:block;width:100%;text-align:left;font:14px/1.5 Consolas,monospace;margin:3px 0}nav{margin-bottom:12px}#note{flex:1;min-width:140px}#file{max-width:100%}#what{color:#f5f8f9;margin:0}#msg{margin:8px 0}#review button.on{background:#203f43}[hidden]{display:none!important}
+</style>
+<header><b>GTA ACE MEDICAL &nbsp; / &nbsp; DIAGNOSTIC PROTOTYPE</b><label class="pick">Open vise.log<input id="file" type="file" hidden></label></header>
+<h1>Did that hit leave a fresh signal?</h1>
+<p>Compare health, armor and the last bone with what you saw. A bone can outlast a hit. A single sample can hide several impacts. The examples below are simulated. Open a local trace to review your own play.</p>
+<small id="msg" role="status"></small>
+<section><div class="row"><b id="origin"></b><small id="stamp"></small></div><div id="stats"></div><p id="what"></p><small id="detail"></small></section>
+<div id="sandbox"><h2>Try a sequence</h2><div id="free" class="row"></div>
+<section><h2>Guided comparisons</h2><nav id="tabs"></nav><p id="guide"></p><div class="row" id="steps"></div></section></div>
+<section><header><h2>Trace</h2><div class="row"><button id="back">← Previous</button><button id="next">Next →</button><button id="reset">Reset to demo</button></div></header>
+<div id="review"></div>
+<div id="judge" hidden><p>Compare this row with the observed event. Mark missed hits on the nearest row. Notes stay here until you export or reset.</p>
+<div class="row"><select id="verdict" aria-label="Observation"><option>Unreviewed</option><option>Match</option><option>Wrong region</option><option>Missed</option><option>Ambiguous</option><option>Control</option></select><input id="note" placeholder="What happened in the game?" aria-label="Observation notes"><button id="save">Export reviewed rows</button></div></div>
+</section>
+<small>Local only · No uploads · A trial label records player intent. Every cause remains unconfirmed.</small>
+<script>
+const Probe=(()=>{
+ const initial=()=>({ms:0,frame:1,epoch:1,mark:0,trial:"free",event:"baseline",hp:220,dh:0,a:20,da:0,bone:"none",state:"baseline",flags:"00000",actor:"none",age:-1,dt:0,tag:"-",guess:"unknown"})
+ const actions={
+ "Left arm": [-10,0,"79E56333CDCDCDCD","left-arm/skel_l_upperarm/?","10000"],
+ "Right leg":[-14,0,"012DBDD1CDCDCDCD","right-leg/skel_r_calf/?","10000"],
+ "Burst":[-35,0,"012DBDD1CDCDCDCD","right-leg/skel_r_calf/?","10000"],
+ "Melee":[-7,0,null,null,"10100"],"Fall":[-16,0,null,null,"00010"],
+ "Vehicle impact":[-18,0,null,null,"01000"],"Armor only":[0,-8,null,null,"10000"],
+ "Eat":[20,0,null,null,"00000"],"Wait":[0,0,null,null,"00000"],"Lose bone signal":[0,0,"none","unknown","00000"]}
+ function step(p,name){
+  const [h,a,b,g,f]=actions[name], hp=Math.max(0,Math.min(220,p.hp+h)), armor=Math.max(0,p.a+a)
+  const dh=hp-p.hp,da=armor-p.a,changed=!!b&&b!==p.bone
+  return {...p,ms:p.ms+500,dt:500,frame:p.frame+1,trial:name,hp,a:armor,dh,da,bone:b||p.bone,guess:g||p.guess,flags:f,actor:f[0]==="1"?"other-1":"none",
+   event:dh<0?"loss":da<0?"armor":dh>0?"gain":changed?"bone":"sample",state:changed?"changed":"same",age:changed?0:p.age<0?-1:p.age+500}
+ }
+ function parse(text){
+  let run=0,rows=[]
+  for(const line of text.split(/\r?\n/)){
+   if(line.includes("ACE-START "))run++
+   const data=line.split("ACE1 ")[1]
+   if(!data)continue
+   const [ms,frame,epoch,mark,trial,event,hp,dh,a,da,bone,state,flags,actor,age,dt,tag,guess="unknown"]=data.trim().split(/\s+/)
+   if(!tag||!/^[01?]{5}$/.test(flags)||![ms,frame,epoch,mark,hp,dh,a,da,age,dt].every(x=>Number.isFinite(+x)))continue
+   rows.push({run,ms:+ms,frame:+frame,epoch:+epoch,mark:+mark,trial,event,hp:+hp,dh:+dh,a:+a,da:+da,bone,state,flags,actor,age:+age,dt:+dt,tag,guess})
+  }
+  return rows
+ }
+ function explain(r){
+  if(r.event==="baseline")return "Baseline only. A bone may already be present."
+  if(r.dh>=0&&r.da<0)return "Armor fell without net health loss. A wound is unconfirmed."
+  if(r.dh>0)return "Health recovered. This does not establish that any wound closed."
+  if(r.dh===0)return "No net health loss. A flag or bone alone cannot establish a new injury."
+  if(r.guess==="unknown")return "Net health loss. No mapped location is available."
+  return r.state==="changed"?"The bone changed with the loss. Compare the candidate with what you saw.":"The bone is unchanged. A repeat hit and a stale reading can look identical."
+ }
+ return {initial,actions,step,parse,explain}
+})()
+</script>
+<script>
+const el=id=>document.getElementById(id)
+const cases=[
+ ["Two limbs","Compare the two candidate regions, then eat. The old bone can remain visible during recovery.",["Left arm","Right leg","Eat"]],
+ ["Stale bone","Compare the second shot with the fall. Both can have an unchanged bone.",["Left arm","Left arm","Wait","Fall"]],
+ ["Burst","Several impacts can collapse into one health change and a single bone.",["Burst","Lose bone signal","Melee"]],
+ ["Controls","Watch for armor loss, a vehicle flag and recovery. Only one step reduces health.",["Armor only","Vehicle impact","Eat","Wait"]]]
+let rows=[],index=0,live=false
+function button(parent,label,fn){const b=document.createElement("button");b.textContent=label;b.onclick=fn;el(parent).append(b);return b}
+function signed(x){return (x>0?"+":"")+Number(x.toFixed(5))}
+function select(i){
+ index=i
+ const r=rows[i], parts=r.guess.split("/")
+ el("origin").textContent=live?"VISE  /  Run "+r.run+" · Segment "+r.epoch:"SIMULATION"
+ el("stamp").textContent=(r.ms/1000).toFixed(3)+"s  ·  Frame "+r.frame+"  ·  "+r.trial+"  ·  #"+r.mark+(r.tag==="mark"?" marked":"")+"  ·  "+r.event
+ el("stats").replaceChildren()
+ const flags=["Ped","Vehicle","Melee","Falling","In car"].map((s,k)=>s+(r.flags[k]==="1"?" +":r.flags[k]==="0"?" −":" ?"))
+ for(const [key,value,sub] of [["Health",r.hp,"Change  "+signed(r.dh)],["Armor",+r.a.toFixed(5),"Change  "+signed(r.da)],["Candidate region",parts[0]+"?",parts.slice(1).join(" / ")||"Unmapped"],["Last bone",r.state,r.bone]]){
+  const d=document.createElement("div")
+  for(const [tag,text] of [["small",key],["strong",value],["small",sub]]){const n=document.createElement(tag);n.textContent=text;d.append(n)}
+  el("stats").append(d)
+ }
+ el("what").textContent=Probe.explain(r)
+ el("detail").textContent=flags.join("   ·   ")+"   /   Source "+r.actor+"   /   Bone change "+(r.age<0?"unseen":r.age+" ms ago")+"   /   Sample gap "+r.dt+" ms"
+ el("back").disabled=i===0;el("next").disabled=i===rows.length-1
+ el("judge").hidden=!live;el("sandbox").hidden=live
+ el("verdict").value=r.verdict||"Unreviewed";el("note").value=r.note||""
+ el("review").replaceChildren()
+ for(let k=Math.max(0,i-25);k<Math.min(rows.length,i+26);k++){
+  const x=rows[k]
+  let b=button("review",(k+1)+"/"+rows.length+"   "+(x.ms/1000).toFixed(2)+"s   "+x.trial+"  "+x.event+"   HP "+signed(x.dh)+"   Armor "+signed(x.da)+"   "+x.guess.split("/")[0]+"?   "+x.state+(x.tag==="mark"?"   ◆":""),()=>select(k))
+  b.classList.toggle("on",i===k)
+ }
+ const box=el("review");box.scrollTop=box.querySelector(".on").offsetTop-box.firstChild.offsetTop-90
+}
+function play(name){rows=rows.slice(0,index+1);rows.push(Probe.step(rows[index],name));select(rows.length-1)}
+function demo(n){
+ live=false;rows=[Probe.initial()];el("msg").textContent="";select(0)
+ Array.from(el("tabs").children).forEach((b,i)=>b.classList.toggle("on",i===n))
+ el("guide").textContent=cases[n][1];el("steps").replaceChildren()
+ cases[n][2].forEach((s,i)=>{let b=button("steps",(i+1)+" · "+s,()=>{play(s);b.disabled=true;if(b.nextElementSibling)b.nextElementSibling.disabled=false});b.disabled=i!==0})
+}
+cases.forEach(([name],i)=>button("tabs",name,()=>demo(i)))
+Object.keys(Probe.actions).forEach(name=>button("free",name,()=>play(name)))
+el("reset").onclick=()=>demo(0)
+el("back").onclick=()=>select(index-1);el("next").onclick=()=>select(index+1)
+el("file").onchange=async e=>{
+ const file=e.target.files[0];if(!file)return
+ const imported=Probe.parse(await file.text());e.target.value=""
+ if(!imported.length){el("msg").textContent="No ACE readings found. Choose the VISE log from a session with the probe running.";return}
+ rows=imported;live=true;el("msg").textContent=rows.length+" readings loaded. Use Previous to review earlier events. Reopen the log to refresh.";select(rows.length-1)
+}
+el("verdict").onchange=e=>rows[index].verdict=e.target.value
+el("note").oninput=e=>rows[index].note=e.target.value
+el("save").onclick=()=>{
+ const selected=rows.filter(r=>r.note||r.verdict&&r.verdict!=="Unreviewed")
+ if(!selected.length){el("msg").textContent="Add a note or a verdict before exporting.";return}
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(selected,null,2)],{type:"application/json"}));a.download="ace-observations.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+demo(0)
+</script></html>
