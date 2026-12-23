@@ -48,7 +48,23 @@ An action directed at an injury or its effects. A dressing applied to one region
 
 **Tourniquet**
 
-A treatment that temporarily stops bleeding from one limb. Removing it allows any remaining open wounds on that limb to bleed again.
+A reusable item that temporarily stops bleeding from an injured limb. Removing it allows any remaining open wounds on that limb to bleed again.
+
+**Dressing**
+
+A single-use item that covers part of a wound, a whole wound or several wounds in one body region. Field, packing, elastic and hemostatic dressings differ in coverage and reopening risk.
+
+**Coverage**
+
+The amount of a wound protected by a dressing. Any uncovered portion can continue to bleed.
+
+**Reopening**
+
+The loss of a dressing’s protection over a previously covered portion of a wound. The wound can reopen while a tourniquet still suppresses bleeding.
+
+**Stitching**
+
+A treatment that permanently secures bandaged wounds against reopening. It leaves lost health unchanged and gives no protection against new hits.
 
 **Medical kit**  
 The set of medical supplies available for treatment. Remaining quantities persist across play sessions.
