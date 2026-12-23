@@ -1,0 +1,73 @@
+# Lab notes
+
+[Current position](README.md) · [Design route](route.md)
+
+## Recover the sources from a fresh clone
+
+The early investigations live in separate Git branches and were developed in sibling worktrees. An old worktree can contain an older glossary. Use the current main branch for [project language](../CONTEXT.md) and [instructions](../AGENTS.md). Avoid copying those branches wholesale onto main.
+
+| When you need | Branch | Pinned source |
+| --- | --- | --- |
+| Hit sampling, flags and candidate locations | `research/signals` | [Hit signals](https://github.com/VyMajoris/gta-ace-medical/blob/b6eeba3d243eef4e9fe5008fbea981bfbd6688ee/research/hit-signals.md) |
+| ACE3 wound types, treatment tables, coverage and timing | `research/rules` | [Wound rules](https://github.com/VyMajoris/gta-ace-medical/blob/63293c4ae55089429b40f0e0d8f4b2c423142063/research/ace-wound-rules.md) |
+| Layout, focus, controller and mouse limitations | `research/interface` | [Medical interface](https://github.com/VyMajoris/gta-ace-medical/blob/b4d5a63cff893f6f445ed70bbd401c0f43088528/research/medical-interface.md) |
+| External storage, save bridge, identity and rollback | `research/storage` | [Save identity](https://github.com/VyMajoris/gta-ace-medical/blob/695e8ad4fccf9c34d64e568f0ee228d83d287750/research/save-identity.md) |
+| Original sampling and the later motion upgrade | `prototype/hit-detection` | [First probe](https://github.com/VyMajoris/gta-ace-medical/tree/a2fec428911be590e3756522373a00fa58a43f7c) · [Motion probe, HUD and reviewer](https://github.com/VyMajoris/gta-ace-medical/tree/bf294fce100b1bc831d30cc015d136021400e0a2) |
+
+The branch notes contain recommendations made **before** owner decisions. Use the corresponding resolution comments on the [map](https://github.com/VyMajoris/gta-ace-medical/issues/1) for the selected behavior. Some clones fetch only main. Inspect without switching branches, for example from the repository root with origin pointing at this project.
+
+```sh
+git remote -v
+git worktree list
+git fetch origin research/interface
+git show FETCH_HEAD:research/medical-interface.md
+git fetch origin prototype/hit-detection
+git show FETCH_HEAD:README.md
+```
+
+With authenticated GitHub CLI access, check current work and blockers. Substitute the relevant issue number in the last command.
+
+```sh
+gh api --paginate repos/VyMajoris/gta-ace-medical/issues/1/sub_issues --jq '.[] | select(.state=="open") | [.title,.issue_dependencies_summary.blocked_by,[.assignees[].login],.html_url]'
+gh api --paginate repos/VyMajoris/gta-ace-medical/issues/11/dependencies/blocked_by --jq '.[] | [.state,.title]'
+```
+
+## Repeat a live observation
+
+**Baseline checked 2026-12-23** — Windows x64, offline story mode, LMB 0.8.1, VISE 0.9.8, title 1.0.2.1. Check the local LMB install’s `bin/BUILD.txt`, `bin/vise-bundle.json` and matching native profile before assuming the same behavior on another installation. Find the active install rather than depending on a drive letter.
+
+1. With the owner ready for a live trial, follow the [probe play guide](https://github.com/VyMajoris/gta-ace-medical/blob/bf294fce100b1bc831d30cc015d136021400e0a2/README.md). The checked machine already had an identical copy of `ace_hit_probe.luau` in `bin/scripts`. Check before replacing anything. The read-only script cannot protect story progress from normal gameplay.
+2. Resume gameplay briefly after a hot reload. Look in `bin/vise.log` for `ACE-START v2` and `ACE1` records with a `P2` suffix section. Version 2 still uses the ACE1 prefix. `ACE-READ` identifies a failed read. A visible panel is a separate check from a running sampler.
+3. If drawing fails, the Windows Python/Tk helper `Live HUD.pyw` follows that log beside the running LMB executable. It looks for the game window and needs restarting after the game restarts. Frame generation can interfere with the built-in overlay. Verify logging before changing any graphics settings.
+4. Leave the case on Free or press F7 to label the intended trial. F8 marks without starting or stopping capture. Mark before the event and again once settled. An after-only marker can still locate earlier rows. F9 toggles display. Ask the player what happened independently. Log labels and intended targets are not ground truth.
+5. Open `Review.html` locally, select the log and re-open it to refresh. Its initial examples are synthetic. Keep notes before refreshing. Examine both sides of the marker. Compare segment, HP, armor, tag age, motion and the next tick. The log can include several probe runs and labels restart. A missing sample, identity switch or new segment breaks continuity.
+6. Preserve only the necessary sanitized comparison. Keep game logs, unrelated console output, save files and the game install outside Git. Move the probe out of the watched scripts folder to end sampling when requested.
+
+**Armor trial exception.** The player could not obtain armor during testing. A separate, one-time outfit helper equipped the stock vest. Its verification recorded 150 armor and 220 HP. This changed the character for that test. The hit probe itself never grants armor. The helper is outside the shared probe and should not be run when reproducing read-only measurements.
+
+**Original workspace only.** In the original multi-folder workspace, `work/gta-ace-medical` holds main. Its siblings `medical-hit-prototype`, `medical-interface`, `medical-signals`, `medical-rules` and `medical-storage` correspond to the branches above. Local tools included Luau 0.751 for offline checks and Python with Tk for the fallback HUD. The former `outputs/pain-and-medication-draft.md` review copy was superseded by the published decision. A new clone needs none of the original scratch folders.
+
+## Reading the trial data
+
+[trials.csv](trials.csv) is a curated, de-identified extract of local VISE probe observations from the baseline session. It keeps 102 selected rows from 13 independent windows. The first 11 windows include all 37 HP-loss readings in the published comparison. The two unlabelled windows are additional observations. They are excluded from the labeled totals. The CSV is for comparison and test inputs. It omits ticks and cannot be imported as a raw VISE log.
+
+- `trial` is a human label. `probe` distinguishes original and motion captures. Every window starts at its own first selected row at `elapsed_ms=0`. Order is local to that window. Deltas refer to the preceding sampled tick, which may be omitted. Reconstruct pre-loss HP as `hp - delta_hp`.
+- `bone_status` and `bone_age_ms` describe the last tag transition. −1 means no observed transition. `candidate` is the tentative region and skeleton name. A missing mapping stays unknown. The raw buffer contains a possible lowercase name hash in the low four bytes. The script checks a corresponding bone index. A valid index cannot date an impact.
+- Read `flags` as five **text** characters in order — damaged by ped, damaged by vehicle, melee state, falling, in vehicle. `motion` is vehicle contact, player contact, airborne, ragdoll, landing. Preserve leading zeroes. A question mark means unavailable or inapplicable. Empty motion fields on the first probe mean the sensor was absent. `cue` is a diagnostic hint. Speeds are meters per second. Negative vertical speed is downward.
+
+| Window | What to check against the player’s report |
+| --- | --- |
+| [gunfire, punches, vehicle_exit, truck](https://github.com/VyMajoris/gta-ace-medical/issues/6#issuecomment-7996533716) | Two gunfire losses can be 27 ms apart. The truck’s hand tag leads damage by 70 ms. Exiting a moving car starts a different sequence. The player confirmed the truck’s side only. |
+| [scrape](https://github.com/VyMajoris/gta-ace-medical/issues/6#issuecomment-7996968909), [head_on](https://github.com/VyMajoris/gta-ace-medical/issues/6#issuecomment-7997072629), [ejection](https://github.com/VyMajoris/gta-ace-medical/issues/6#issuecomment-7997149834) | Compare the tick after the loss. The 60 HP seated impact and the later 1 HP loss straddle a change of occupancy. The earlier [wall run with zero loss](https://github.com/VyMajoris/gta-ace-medical/issues/6#issuecomment-7996610766) had no speed measurement and is outside this extract. |
+| [fatal_fall](https://github.com/VyMajoris/gta-ace-medical/issues/6#issuecomment-7997279151), [survived_fall](https://github.com/VyMajoris/gta-ace-medical/issues/6#issuecomment-7997409564) | The shorter fall had faster observed descent and no usable bone. The fatal sample ended at zero. Neither gives a universal height threshold. |
+| [food](https://github.com/VyMajoris/gta-ace-medical/issues/6#issuecomment-7997565883), [armor](https://github.com/VyMajoris/gta-ace-medical/issues/6#issuecomment-7997952667) | The two gains were 5,032 ms apart after one item. Five armor decreases happened before the first marker. A later HP loss cannot establish same-shot overflow. |
+| unlabelled_gains_a, unlabelled_gains_b | One sequence recovers from 77 to 85 in eight one-point gains. Another rises from 69 to 80. Their causes are unknown. Use them to challenge an assumption of steady decay. Neither establishes a regeneration cap. |
+
+To check the extract without a game, load it as CSV. Excluding trials starting with `unlabelled_`, select `event=loss`. Count unknown candidates first. Of 37 readings, 8 are unknown, 19 mapped tags changed and 10 mapped tags stayed the same. Those are signal counts, not confirmed regions.
+
+## Traps for later prototypes
+
+- **Save ownership.** External VISE data can survive across unrelated playthroughs. A generation change can signal a load without identifying the slot. Even reading a named payload with the story bridge can register it for subsequent changes. Until the owner decides the container policy, use isolated external markers on disposable progress. See [the save investigation](https://github.com/VyMajoris/gta-ace-medical/blob/695e8ad4fccf9c34d64e568f0ee228d83d287750/research/save-identity.md).
+- **Input and time.** A focused VISE screen can block gameplay controls without pausing the world. UI frame deltas can be clamped. Keep action time, bleeding and medication on the same active clock. Check for weapon input on close and lost focus during treatment.
+- **Modifiers.** The local VISE UI kit lists sprint among blocked controls. That is a lead for a test. Shot spread or camera shake alone cannot demonstrate reversible aim sway. Check release on switch, reload and vehicle entry. A simulated HUD or replay cannot verify a native effect.
+- **Attribution.** A setter returning success cannot show whether a debit took effect, changed armor or hid an independent hit. The read-only probe never established any of these outcomes. Keep gameplay observations separate from simulations and proposed acceptance tests.
