@@ -14,6 +14,10 @@ _Avoid_ using a bone name for a whole region.
 **Hit**  
 A damaging impact on the protagonist. Gunshots, melee strikes, falls and collisions can cause hits.
 
+**Possible hit**
+
+A loss of health that may have come from an impact. The cause and affected body region can each be unknown.
+
 **Wound**  
 An injury in a specific body region, with its own type, severity and treatment state. A wound can persist across play sessions.
 
