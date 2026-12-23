@@ -1,6 +1,6 @@
 # Resume GTA ACE Medical
 
-**Last checked 2026-12-23.** We are working toward a build-ready specification for solo, offline LMB story mode. The owner approved the body map and interaction rules. A diagnostic probe has run in the game. The interactive medical screen uses simulated data in a browser. The in-game medical system remains unbuilt.
+**Last checked 2026-12-23.** We are working toward a build-ready specification for solo, offline LMB story mode. The owner approved the body map and interaction rules. A diagnostic probe has run in the game. A disposable VISE version of the browser screen now loads with simulated data. The in-game medical system remains unbuilt.
 
 Read [project guidelines](../AGENTS.md) first. Check the [live map](https://github.com/VyMajoris/gta-ace-medical/issues/1) for changes since this snapshot. [CONTEXT.md](../CONTEXT.md) defines the vocabulary.
 
@@ -8,7 +8,9 @@ Read [project guidelines](../AGENTS.md) first. Check the [live map](https://gith
 
 **Screen decision complete** — [Can the player diagnose and treat two wounds from the medical screen?](https://github.com/VyMajoris/gta-ace-medical/issues/11#issuecomment-8006335205) selects A, the body map. See the [playtest guide](https://github.com/VyMajoris/gta-ace-medical/blob/948bf6b7f87ace08a0fd8b1e76c3236b1f46d4fb/PLAYTEST.md). The browser checks establish simulated outcomes. The owner selected the design without reporting a run through every case.
 
-**Next interface check** — [Can LMB run the body map and safely return control to gameplay?](https://github.com/VyMajoris/gta-ace-medical/issues/20) is open and blocks final readiness. Try the same arm and leg with simulated state in a disposable VISE screen. Verify that cancelling refunds once and closing with an input held causes no gameplay action. The physical controller shortcut, mouse targeting, live clock and focus recovery remain unverified.
+**In progress** — [Can LMB run the body map and safely return control to gameplay?](https://github.com/VyMajoris/gta-ace-medical/issues/20#issuecomment-8007156655) is assigned and blocks final readiness. VISE loaded the [trial script](https://github.com/VyMajoris/gta-ace-medical/blob/89c7892c5c62b26921cb6669f734168afb672d9a/ace_body_map_trial.luau) and detected an Xbox pad. The game exited before an opening event appeared. No owner verdict yet.
+
+Resume in offline story mode at a safe stationary spot. Check **K** then **S / W** with the owner. Look for `ACE20` open, draw, selection, close and input release in the current log. Confirm the actual map and movement on screen. Follow the [trial guide](https://github.com/VyMajoris/gta-ace-medical/blob/89c7892c5c62b26921cb6669f734168afb672d9a/LIVE-TRIAL.md) for refunds, medication, history, pause, competing focus, controller and lifecycle checks. Keep untested cases explicit.
 
 ## Pick the right source
 

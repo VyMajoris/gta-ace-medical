@@ -14,6 +14,7 @@ The early investigations live in separate Git branches and were developed in sib
 | External storage, save bridge, identity and rollback | `research/storage` | [Save identity](https://github.com/VyMajoris/gta-ace-medical/blob/695e8ad4fccf9c34d64e568f0ee228d83d287750/research/save-identity.md) |
 | Original sampling and the later motion upgrade | `prototype/hit-detection` | [First probe](https://github.com/VyMajoris/gta-ace-medical/tree/a2fec428911be590e3756522373a00fa58a43f7c) · [Motion probe, HUD and reviewer](https://github.com/VyMajoris/gta-ace-medical/tree/bf294fce100b1bc831d30cc015d136021400e0a2) |
 | Selected body map and two alternatives | `prototype/medical-screen` | [Standalone HTML](https://github.com/VyMajoris/gta-ace-medical/blob/948bf6b7f87ace08a0fd8b1e76c3236b1f46d4fb/medical-screen-prototype.html) · [Playtest guide](https://github.com/VyMajoris/gta-ace-medical/blob/948bf6b7f87ace08a0fd8b1e76c3236b1f46d4fb/PLAYTEST.md) |
+| Live body map with simulated treatment | `prototype/live-body-map` | [VISE script](https://github.com/VyMajoris/gta-ace-medical/blob/89c7892c5c62b26921cb6669f734168afb672d9a/ace_body_map_trial.luau) · [Trial guide](https://github.com/VyMajoris/gta-ace-medical/blob/89c7892c5c62b26921cb6669f734168afb672d9a/LIVE-TRIAL.md) |
 
 The branch notes contain recommendations made **before** owner decisions. Use the corresponding resolution comments on the [map](https://github.com/VyMajoris/gta-ace-medical/issues/1) for the selected behavior. Some clones fetch only main. Inspect without switching branches, for example from the repository root with origin pointing at this project.
 
@@ -38,6 +39,12 @@ gh api --paginate repos/VyMajoris/gta-ace-medical/issues/11/dependencies/blocked
 Download the standalone HTML above or locate the prototype branch with `git worktree list`. Open the file in a browser. A is selected by default. Left and right arrows preserve patient state across layouts. Reset restores a case. The paused start, time jumps and hidden-tab pause are simulation aids. The 220 HP ceiling is an example.
 
 In Chrome, a completed field dressing left three available and the leg bleeding at about 0.42 HP/s. In the delayed medication case, Back had initial focus. Selecting Confirm and closing with M before completion returned the item, leaving two available. Physical gamepad input, VISE focus and live timing need [the LMB trial](https://github.com/VyMajoris/gta-ace-medical/issues/20).
+
+## Resume the live body map
+
+At the first trial, `bin/scripts/ace_body_map_trial.luau` matched the pinned file. Compare before replacing it. The hit probe is independent. VISE's file watcher loaded the script and logged its first tick. Check new logs after restart. The game stopped while the last host status showed a paused menu. The cause is unknown.
+
+The trial uses K and Backspace because M and Esc also trigger View and Menu here. LB + D-pad down overlaps the bundled help example, which was inactive. The SDK exposes mouse buttons without verified pointer coordinates. Direct selection is disabled. The kit's game renderer budgets 360 sprites. The initial offline recording used 334. Confirm peak count, visible history and actual control restoration in game. A kit focus change, a clock gap and a true pause are different observations. The prototype skips gaps over 500 ms and discards the fixture on a detected fade or actor change.
 
 ## Repeat a live observation
 
