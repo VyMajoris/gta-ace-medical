@@ -1,14 +1,14 @@
 # Resume GTA ACE Medical
 
-**Last checked 2026-12-23.** We are working toward a build-ready specification for solo, offline LMB story mode. The owner approved the pain and medication decision. A diagnostic probe has run in the game. The medical simulation and interactive treatment screen have yet to be built. No owner approval is outstanding for the published decisions.
+**Last checked 2026-12-23.** We are working toward a build-ready specification for solo, offline LMB story mode. Behavior through pain and medication is approved. A diagnostic probe has run in the game. The first interactive medical screen uses simulated data in a browser. The in-game medical system remains unbuilt.
 
 Read [project guidelines](../AGENTS.md) first. Check the [live map](https://github.com/VyMajoris/gta-ace-medical/issues/1) for changes since this snapshot. [CONTEXT.md](../CONTEXT.md) defines the vocabulary.
 
 ## Where to pick up
 
-**Recommended next decision** — [Can the player diagnose and treat two wounds from the medical screen?](https://github.com/VyMajoris/gta-ace-medical/issues/11). All prerequisites were closed at the last check. It was unassigned. Check again before claiming. The owner has approved the behavior, while the layout, bindings and live interaction still need review.
+**In review** — [Can the player diagnose and treat two wounds from the medical screen?](https://github.com/VyMajoris/gta-ace-medical/issues/11) is assigned to the owner. Resume from the [three-layout comparison](https://github.com/VyMajoris/gta-ace-medical/issues/11#issuecomment-8006016443). No layout has been approved. Check for feedback before proposing changes.
 
-Start with a throwaway interactive screen using simulated state. Give the player a left-arm wound and a bleeding right leg. Ask them to find the injuries, cancel one treatment, then complete it. Can they tell what changed on the arm, why the leg still bleeds, how many items remain and what eating actually did? Show delayed medication on a tourniqueted limb. Try a wrong-region action. Watch for confusion before explaining the UI. Record the owner’s feedback and link the prototype commit. A desktop mock-up can settle comprehension. Verify game input, pause and focus in LMB separately.
+Ask which parts of the body map, injury queue or guided steps the owner would keep. Can they explain what happened to the arm, leg, supplies and HP after cancelling, treating and eating? Check the delay under a tourniquet, repeat warning and pain versus function. Agree on bindings, focus, live time and feedback before publishing the decision. Verify actual control capture, pause and safe return to gameplay in LMB separately.
 
 ## Pick the right source
 

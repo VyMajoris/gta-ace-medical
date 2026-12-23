@@ -13,6 +13,7 @@ The early investigations live in separate Git branches and were developed in sib
 | Layout, focus, controller and mouse limitations | `research/interface` | [Medical interface](https://github.com/VyMajoris/gta-ace-medical/blob/b4d5a63cff893f6f445ed70bbd401c0f43088528/research/medical-interface.md) |
 | External storage, save bridge, identity and rollback | `research/storage` | [Save identity](https://github.com/VyMajoris/gta-ace-medical/blob/695e8ad4fccf9c34d64e568f0ee228d83d287750/research/save-identity.md) |
 | Original sampling and the later motion upgrade | `prototype/hit-detection` | [First probe](https://github.com/VyMajoris/gta-ace-medical/tree/a2fec428911be590e3756522373a00fa58a43f7c) · [Motion probe, HUD and reviewer](https://github.com/VyMajoris/gta-ace-medical/tree/bf294fce100b1bc831d30cc015d136021400e0a2) |
+| Three interactive layouts for the same patient | `prototype/medical-screen` | [Standalone HTML](https://github.com/VyMajoris/gta-ace-medical/blob/a4e8d8604cd63b5c109fd3c4e67a99a8722ab56f/medical-screen-prototype.html) · [Playtest guide](https://github.com/VyMajoris/gta-ace-medical/blob/a4e8d8604cd63b5c109fd3c4e67a99a8722ab56f/PLAYTEST.md) |
 
 The branch notes contain recommendations made **before** owner decisions. Use the corresponding resolution comments on the [map](https://github.com/VyMajoris/gta-ace-medical/issues/1) for the selected behavior. Some clones fetch only main. Inspect without switching branches, for example from the repository root with origin pointing at this project.
 
@@ -31,6 +32,10 @@ With authenticated GitHub CLI access, check current work and blockers. Substitut
 gh api --paginate repos/VyMajoris/gta-ace-medical/issues/1/sub_issues --jq '.[] | select(.state=="open") | [.title,.issue_dependencies_summary.blocked_by,[.assignees[].login],.html_url]'
 gh api --paginate repos/VyMajoris/gta-ace-medical/issues/11/dependencies/blocked_by --jq '.[] | [.state,.title]'
 ```
+
+## Replay the desktop screen
+
+Download the standalone HTML above or locate the prototype branch with `git worktree list`. Open the file in a browser. Left and right arrows preserve patient state across layouts. Reset restores a case. The paused start, time jumps and hidden-tab pause are simulation aids. The 220 HP ceiling is an example. Browser switching and cancellation were exercised. Physical gamepad input, VISE focus and live action timing remain unverified.
 
 ## Repeat a live observation
 
