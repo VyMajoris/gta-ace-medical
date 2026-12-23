@@ -43,6 +43,22 @@ _Avoid_ referring to a separate blood reserve.
 **Healing**  
 Recovery of health through normal game mechanics such as eating or passive regeneration. Healing leaves wounds and their treatment state unchanged.
 
+**Pain**
+
+Discomfort in a body region caused by a wound or prolonged tourniquet use. Pain can persist after bleeding stops and can occur without bleeding.
+
+**Perceived pain**
+
+The pain the protagonist feels after temporary pain relief. An arm and a leg can have different levels of perceived pain.
+
+**Stagger**
+
+A brief stumble caused by severe pain. The protagonist recovers automatically.
+
+**Delayed medication**
+
+A spent medication item whose effect is waiting for the tourniquet on the selected limb to come off.
+
 **Treatment**  
 An action directed at an injury or its effects. A dressing applied to one region cannot treat a wound in another.
 
