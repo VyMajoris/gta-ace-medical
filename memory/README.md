@@ -1,14 +1,14 @@
 # Resume GTA ACE Medical
 
-**Last checked 2026-12-23.** We are working toward a build-ready specification for solo, offline LMB story mode. Behavior through pain and medication is approved. A diagnostic probe has run in the game. The first interactive medical screen uses simulated data in a browser. The in-game medical system remains unbuilt.
+**Last checked 2026-12-23.** We are working toward a build-ready specification for solo, offline LMB story mode. The owner approved the body map and interaction rules. A diagnostic probe has run in the game. The interactive medical screen uses simulated data in a browser. The in-game medical system remains unbuilt.
 
 Read [project guidelines](../AGENTS.md) first. Check the [live map](https://github.com/VyMajoris/gta-ace-medical/issues/1) for changes since this snapshot. [CONTEXT.md](../CONTEXT.md) defines the vocabulary.
 
 ## Where to pick up
 
-**In review** — [Can the player diagnose and treat two wounds from the medical screen?](https://github.com/VyMajoris/gta-ace-medical/issues/11) is assigned to the owner. Resume from the [three-layout comparison](https://github.com/VyMajoris/gta-ace-medical/issues/11#issuecomment-8006016443). No layout has been approved. Check for feedback before proposing changes.
+**Screen decision complete** — [Can the player diagnose and treat two wounds from the medical screen?](https://github.com/VyMajoris/gta-ace-medical/issues/11#issuecomment-8006335205) selects A, the body map. See the [playtest guide](https://github.com/VyMajoris/gta-ace-medical/blob/948bf6b7f87ace08a0fd8b1e76c3236b1f46d4fb/PLAYTEST.md). The browser checks establish simulated outcomes. The owner selected the design without reporting a run through every case.
 
-Ask which parts of the body map, injury queue or guided steps the owner would keep. Can they explain what happened to the arm, leg, supplies and HP after cancelling, treating and eating? Check the delay under a tourniquet, repeat warning and pain versus function. Agree on bindings, focus, live time and feedback before publishing the decision. Verify actual control capture, pause and safe return to gameplay in LMB separately.
+**Next interface check** — [Can LMB run the body map and safely return control to gameplay?](https://github.com/VyMajoris/gta-ace-medical/issues/20) is open and blocks final readiness. Try the same arm and leg with simulated state in a disposable VISE screen. Verify that cancelling refunds once and closing with an input held causes no gameplay action. The physical controller shortcut, mouse targeting, live clock and focus recovery remain unverified.
 
 ## Pick the right source
 
@@ -26,7 +26,7 @@ The following paths were open at the last check. GitHub owns the current orderin
 
 - **Save identity** — [Will the proposed save identity survive a rollback and a character switch?](https://github.com/VyMajoris/gta-ace-medical/issues/13). This informs [May medical data be stored inside a GTA story save?](https://github.com/VyMajoris/gta-ace-medical/issues/15), then [Which wound and kit state belongs to each protagonist and save?](https://github.com/VyMajoris/gta-ace-medical/issues/12). Use isolated markers until the storage boundary is settled.
 - **Independent live checks** — [Can isolated left-arm and right-leg hits be distinguished reliably?](https://github.com/VyMajoris/gta-ace-medical/issues/16), [Can scripted bleeding preserve GTA healing, armor and genuine hits?](https://github.com/VyMajoris/gta-ace-medical/issues/17) and [Can LMB apply and reliably clear pain effects on aim, sprint and movement?](https://github.com/VyMajoris/gta-ace-medical/issues/19). Each tests a different assumption. A successful screen demo cannot settle them.
-- **After the interface** — [Do the starting kit and treatment times give the player enough time to stabilize?](https://github.com/VyMajoris/gta-ace-medical/issues/18). Review time spent navigating as well as action times.
+- **Newly unblocked** — [Do the starting kit and treatment times give the player enough time to stabilize?](https://github.com/VyMajoris/gta-ace-medical/issues/18). Start the timed replay at 100 HP and include navigation time. The desktop comparison starts paused at 160 HP in the arm and leg case.
 
 Return to [What gameplay evidence will qualify the MVP for implementation?](https://github.com/VyMajoris/gta-ace-medical/issues/14) when the required evidence is available. Then consolidate the linked decisions into one buildable specification, split it into dependent implementation tasks and build tested slices. The current tracker records decisions and experiments.
 
