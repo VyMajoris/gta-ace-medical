@@ -4,7 +4,9 @@
 
 ## Try it
 
-Use offline story mode with LMB 0.8.1, VISE 0.9.8 and game build 1.0.2.1. Copy [ace_body_map_trial.luau](ace_body_map_trial.luau) into the active installation’s `bin/scripts` alongside the bundled `lib` directory. Leave the other scripts and settings intact. With Luau watch on, resume briefly and look for `ACE20 v1 ready` and `tick ready` in `bin/vise.log`. Otherwise start with the file in place. To retire the trial, close the screen and move only that file out of the scripts directory. Check for the unload message or exit LMB before removing it.
+Use offline story mode with LMB 0.8.1, VISE 0.9.8 and game build 1.0.2.1. Copy [ace_body_regions.png](ace_body_regions.png), then [ace_body_map_trial.luau](ace_body_map_trial.luau) into the active installation’s `bin/scripts` alongside the bundled `lib` directory. Leave the other scripts and settings intact. With Luau watch on, resume briefly and look for `ACE20 v2 ready` and `tick ready` in `bin/vise.log`. Otherwise start with the files in place. To retire the trial, close the screen and move only these two files out of the scripts directory. Check for the unload message or exit LMB before removing them.
+
+The first 4K trial showed gaps between rotated limb segments. Version 2 uses the six original vector paths from [the selected browser design](https://github.com/VyMajoris/gta-ace-medical/blob/948bf6b7f87ace08a0fd8b1e76c3236b1f46d4fb/medical-screen-prototype.html) as separate tinted regions in one texture. Look for `anatomy=true` on the first draw. If the texture fails to load, the screen falls back to a compact diagram. Confirm the actual image and left/right orientation with the player.
 
 Start stationary, unarmed, on foot, away from traffic. The first press of **K** opens the simulation. K also closes it. If the screen is invisible, press K once more and check the log before trying any actions. Do not use this prototype for ordinary play.
 

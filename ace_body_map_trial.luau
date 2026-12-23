@@ -97,7 +97,7 @@ local function begin(confirmed)
     end
     if id~=6 then s.stock[id]-=1 end
     job={id=id,r=region,finish=s.t+seconds,duration=seconds,amount=amt}
-    record(short[region].." "..names[id]..(id==6 and " removing" or " held x"..s.stock[id]))
+    record(short[region].." "..names[id]..(id==6 and " removing" or " reserved / "..s.stock[id]))
 end
 local function complete()
     local j=job
@@ -187,6 +187,7 @@ end
 local function band(p)
     return p>=75 and "Severe" or p>=50 and "High" or p>=25 and "Moderate" or p>0 and "Mild" or "No"
 end
+local lastPicture
 local function draw()
     local scale=math.min(1,(UI.width()-48)/1536)
     local x0=(UI.width()-1536*scale)/2
@@ -194,9 +195,6 @@ local function draw()
     local function box(x,y,w,h,c) D.rect(x0+scale*x,y0+scale*y,w*scale,h*scale,c) end
     local function txt(x,y,v,c,size,w,b)
         D.text(v,x0+x*scale,y0+y*scale,{capline=true,face=b and "bold" or "plain",color=c,size=size*scale,max_width=w*scale})
-    end
-    local function stroke(x,y,u,v,a,c)
-        D.line(x0+x*scale,y0+y*scale,x0+u*scale,y0+v*scale,a*scale,c)
     end
     local pad=I.device()=="pad"
     box(0,0,1536,970,charcoal)
@@ -220,36 +218,39 @@ local function draw()
     end
     box(28,96,652,540,panel) box(28,651,652,234,panel)
     box(698,96,810,242,panel) box(698,352,810,533,panel)
-    local _,head=state(1)
-    local _,body=state(2)
-    box(330,145,48,48,head) box(338,137,32,63,head)
-    box(341,199,26,12,body) box(297,216,114,69,body)
-    box(313,285,82,83,body) box(302,344,104,41,body)
-    for side=-1,1,2 do
-        local _,arm=state(side==1 and 3 or 4)
-        local _,leg=state(side==1 and 5 or 6)
-        local function x(d) return 354+side*d end
-        stroke(x(62),226,x(92),316,33,arm)
-        stroke(x(92),312,x(115),403,25,arm)
-        box(x(117)-11,398,22,32,arm)
-        stroke(x(28),389,x(34),486,44,leg)
-        stroke(x(34),485,x(38),585,31,leg)
-        box(x(42)-20,581,40,16,leg)
+    local picture=D.picture("ace_body_regions.png","ace20_body_regions")
+    if picture then
+        lastPicture=picture.key
+        for i=1,6 do
+            local _,col=state(i)
+            local u,v=((i-1)%3)*.25,math.floor((i-1)/3)*.4375
+            D.image(picture,x0+scale*208,y0+scale*112,scale*292,scale*511,col,{u,v,u+.25,v+.4375})
+        end
+    else
+        txt(248,202,"Front view",faint,28,220)
+        for i,xy in ipairs({{334,250,40,44},{302,297,104,108},{269,302,29,117},
+            {410,302,29,117},{360,408,45,159},{303,408,45,159}}) do
+            local _,col=state(i)
+            box(xy[1],xy[2],xy[3],xy[4],col)
+        end
     end
-    for i,p in ipairs({{478,132},{52,209},{478,302},{52,302},{478,493},{52,493}}) do
+    for i,p in ipairs({{508,141},{52,209},{508,302},{52,302},{508,493},{52,493}}) do
         local st,col=state(i)
-        if i==region then box(p[1]-10,p[2]-10,184,82,active) box(p[1]-14,p[2]-10,5,82,mint) end
+        if i==region then box(p[1]-10,p[2]-10,164,82,active) box(p[1]-14,p[2]-10,5,82,mint) end
         txt(p[1],p[2],short[i],i==region and mint or ink,28,173,true)
         if st~="" then txt(p[1],p[2]+36,st,col,25,173) end
     end
     local relief,epi=effects()
-    local impair=epi and "Function restored" or ((s.pain[3]-relief>=50 and "Aim sway " or "")..(s.pain[6]-relief>=50 and "No sprint" or ""))
+    local impaired={}
+    if s.pain[3]-relief>=50 then table.insert(impaired,"Aim sway") end
+    if s.pain[6]-relief>=50 then table.insert(impaired,"No sprint") end
+    local impair=epi and "Function restored" or table.concat(impaired," / ")
     txt(728,121,regions[region],mint,40,345,true)
     txt(1100,128,band((s.pain[region] or 0)-relief).." pain",ink,28,365)
     local wound=region==3 and "Velocity" or region==6 and "Crush *" or "Healthy"
     if s.open[region] then wound..=fmt("   %.1f open",s.open[region]) end
     txt(728,182,wound,ink,30,390)
-    txt(1130,182,impair,amber,26,352)
+    txt(1120,182,impair,amber,25,364)
     local statuses={}
     for _,m in ipairs(s.meds) do
         local label=(m.id==8 and "Morph " or "Epi ")..medLabel(m)
@@ -391,7 +392,7 @@ function screen:draw()
     if not ok then locked=true trace("draw fault "..tostring(err)) return end
     peak=math.max(peak,D.count())
     if D.backend()~="game" then locked=true trace("no game rendering / closing") return end
-    if not drawn and D.count()>0 then drawn=true trace("draw "..tostring(D.backend()).." pieces="..D.count()) end
+    if not drawn and D.count()>0 then drawn=true trace("draw "..tostring(D.backend()).." pieces="..D.count().." anatomy="..tostring(lastPicture~=nil)) end
 end
 local function close(why)
     if UI.is_open(screen) then reason=why UI.unfocus(screen) end
@@ -494,5 +495,9 @@ vise.on_tick(function()
         close("fault")
     end
 end)
-vise.on_unload(function() forget("unload") trace("unloaded") end)
-vise.log("ACE20 v1 ready / "..KEY.." or "..table.concat(PAD,"+").." / simulated only")
+vise.on_unload(function()
+    forget("unload")
+    if lastPicture then pcall(vise.gameui.picture_release,lastPicture) end
+    trace("unloaded")
+end)
+vise.log("ACE20 v2 ready / "..KEY.." or "..table.concat(PAD,"+").." / simulated only")
