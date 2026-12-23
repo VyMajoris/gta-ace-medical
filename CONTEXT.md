@@ -12,14 +12,22 @@ One of the head, torso, left arm, right arm, left leg or right leg. A limb is an
 _Avoid_ using a bone name for a whole region.
 
 **Hit**  
-A damaging impact on the protagonist. Gunshots, melee strikes, falls and collisions can cause hits.
+A damaging impact on the protagonist, such as a gunshot, melee strike, landing or collision. A single hit can cause several losses of health and leave zero, one or several wounds.
 
 **Possible hit**
 
 A loss of health that may have come from an impact. The cause and affected body region can each be unknown.
 
+**Inferred region**
+
+The body region assigned to an injury when the hit's actual location is unknown. It stays with the injury across play sessions.
+
 **Wound**  
 An injury in a specific body region, with its own type, severity and treatment state. A wound can persist across play sessions.
+
+**Wound group**
+
+Open wounds of the same type and severity in one body region, shown together as a count. Each wound retains its own history and treatment state.
 
 **Bleeding**  
 Ongoing loss of health caused by an active wound.
