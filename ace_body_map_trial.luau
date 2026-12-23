@@ -78,7 +78,7 @@ local function cancel(why)
     local id,r=job.id,job.r
     job=nil
     if id~=6 then s.stock[id]+=1 end
-    record(short[r].." "..names[id]..(id==6 and " still fitted" or " refund x"..s.stock[id]))
+    record(short[r].." "..names[id]..(id==6 and " still fitted" or " refund / "..s.stock[id].." left"))
     trace("cancel "..why)
 end
 local function begin(confirmed)
@@ -97,14 +97,14 @@ local function begin(confirmed)
     end
     if id~=6 then s.stock[id]-=1 end
     job={id=id,r=region,finish=s.t+seconds,duration=seconds,amount=amt}
-    record(short[region].." "..names[id]..(id==6 and " removing" or " reserved / "..s.stock[id]))
+    record(short[region].." "..names[id]..(id==6 and " removing" or " held / "..s.stock[id].." free"))
 end
 local function complete()
     local j=job
     local r,id=j.r,j.id
     if r~=region or (id==7 and s.open[r]>0) then cancel("target changed") return end
     job=nil
-    local result=" spent"
+    local result=" used 1"
     if id<=4 then
         s.open[r]=math.max(0,s.open[r]-j.amount)
         local range=timing[r][id]
@@ -112,7 +112,7 @@ local function complete()
         table.insert(s.covers,{r=r,amount=j.amount,due=due,risk=risk[r][id]})
     elseif id==5 then s.tq[r]=s.t result=" fitted"
     elseif id==6 then
-        s.tq[r]=nil s.stock[5]+=1 result=" returned"
+        s.tq[r]=nil s.stock[5]+=1 result=" TQ back"
         for _,m in ipairs(s.meds) do
             if m.r==r and not m.start then m.start=s.t record(names[m.id].." released") end
         end
@@ -121,11 +121,12 @@ local function complete()
         for _,c in ipairs(s.covers) do if c.r==r then c.due=nil end end
     else
         local med={id=id,r=r}
-        if not s.tq[r] then med.start=s.t else result=" spent / delayed" end
+        if not s.tq[r] then med.start=s.t else result=" used 1" end
         table.insert(s.meds,med)
     end
     if rate()==0 then s.owed=0 end
-    record(short[r].." "..names[id]..result.." x"..s.stock[id==6 and 5 or id])
+    record(short[r].." "..names[id]..result.." / "..s.stock[id==6 and 5 or id].." left")
+    if id>=8 and s.tq[r] then record(short[r].." "..names[id].." delayed") end
 end
 local function advance(dt)
     local stop=s.t+dt
@@ -203,7 +204,7 @@ local function draw()
     txt(602,34,fmt("%d HP",s.hp),ink,33,153,true)
     box(765,38,292,15,line)
     if s.hp>0 then box(765,38,292*s.hp/220,15,s.hp>50 and mint or red) end
-    txt(1088,34,fmt("-%.2f/s",rate()),rate()>0 and red or mint,30,206)
+    txt(1088,34,rate()==0 and "Stable" or fmt("-%.2f/s",rate()),rate()>0 and red or mint,30,206)
     txt(1330,34,fmt("%03ds",math.floor(s.t)),faint,30,158)
     if history then
         box(28,95,1480,774,panel)
@@ -310,7 +311,7 @@ local function draw()
     txt(50,678,"Activity",mint,26,405,true)
     for i=1,2 do
         local msg=s.log[i]
-        if msg and D.count()+#msg<356 then txt(50,683+61*i,msg,ink,25,605) end
+        if msg and D.count()+#msg<356 then txt(50,683+61*i,msg,ink,#msg>35 and 22 or 25,605) end
     end
 end
 
@@ -500,4 +501,4 @@ vise.on_unload(function()
     if lastPicture then pcall(vise.gameui.picture_release,lastPicture) end
     trace("unloaded")
 end)
-vise.log("ACE20 v2 ready / "..KEY.." or "..table.concat(PAD,"+").." / simulated only")
+vise.log("ACE20 v3 ready / "..KEY.." or "..table.concat(PAD,"+").." / simulated only")
