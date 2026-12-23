@@ -30,17 +30,25 @@ An injury in a specific body region, with its own type, severity and treatment s
 Open wounds of the same type and severity in one body region, shown together as a count. Each wound retains its own history and treatment state.
 
 **Bleeding**  
-Ongoing loss of health caused by an active wound.
+Ongoing loss of health from an open wound. Bleeding can be fatal and can continue even while healing raises the protagonist’s health.
+
+**Bleeding rate**
+
+The health lost per second of active play from all bleeding wounds together, before counting any healing.
 
 **Health**  
 The protagonist’s remaining life. In the MVP it also represents blood.  
 _Avoid_ referring to a separate blood reserve.
 
 **Healing**  
-Recovery of health through normal game mechanics such as eating. Eating leaves the wounds and their treatment state unchanged.
+Recovery of health through normal game mechanics such as eating or passive regeneration. Healing leaves wounds and their treatment state unchanged.
 
 **Treatment**  
 An action directed at an injury or its effects. A dressing applied to one region cannot treat a wound in another.
+
+**Tourniquet**
+
+A treatment that temporarily stops bleeding from one limb. Removing it allows any remaining open wounds on that limb to bleed again.
 
 **Medical kit**  
 The set of medical supplies available for treatment. Remaining quantities persist across play sessions.
