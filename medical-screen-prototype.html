@@ -1,0 +1,446 @@
+<!doctype html>
+<!-- Throwaway UI prototype. Can you treat the correct region? Three views on one page via ?variant=A, B or C. -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Field care • GTA ACE Medical / prototype</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--base:#091317;--panel:#112126;--line:#2c4146;--muted:#a1b5b9;--text:#eef5f1;--mint:#81efc4;--red:#ff8065;--amber:#ffd085;--code:Consolas,'Courier New',monospace;--r:6px}
+body{margin:0;background:radial-gradient(ellipse at 42% 20%,#193036,transparent 64%),#071014;color:var(--text);font:15px/1.4 'Segoe UI',Arial,sans-serif;min-height:100vh}
+button,select{font:inherit;border:none;cursor:pointer;background:#1c3035;color:inherit;border-radius:var(--r);padding:9px 13px;font-weight:600;transition:background .12s}
+button:hover,select:hover{background:#2c4449}
+button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--amber);outline-offset:2px;z-index:2}
+button:disabled{opacity:.52;cursor:default}
+h1,h2,h3,p{margin:0}h1{font-size:25px;letter-spacing:-.8px}h2{font-size:26px;letter-spacing:-.6px}h3{font-size:17px}
+small,.muted{color:var(--muted);font-weight:400}small{display:block;font-size:13px}
+b{font-weight:650}.mono,time,kbd{font:600 14px var(--code);font-variant-numeric:tabular-nums}
+.tag{font:700 12px var(--code);letter-spacing:1.45px;text-transform:uppercase;color:var(--muted)}
+.good{color:var(--mint)}.hot{color:var(--red)}.warn{color:var(--amber)}
+.flex,.row,.tools,.tabs{display:flex;align-items:center;gap:10px}.row{justify-content:space-between}
+.wrap{flex-wrap:wrap}.stack{display:grid;gap:8px;align-content:start}
+#app{max-width:1440px;width:95%;margin:auto;padding:clamp(12px,3vh,34px) 0 100px}
+header{display:flex;align-items:center;justify-content:space-between;gap:26px;margin-bottom:16px}
+.brand{display:flex;gap:13px;align-items:center}.emblem{display:grid;place-items:center;color:#0b2823;background:var(--mint);height:41px;width:41px;clip-path:polygon(31% 0,69% 0,69% 31%,100% 31%,100% 69%,69% 69%,69% 100%,31% 100%,31% 69%,0 69%,0 31%,31% 31%)}
+.life{flex:1;max-width:390px}.life strong{font:700 23px var(--code)}
+.track{height:8px;background:#344448;border-radius:2px;overflow:hidden}.track>div{height:100%;background:var(--mint)}
+.life .track{margin-top:6px;mask:repeating-linear-gradient(90deg,#000 0 calc(5% - 3px),transparent 0 5%)}
+.life.danger .track>div{background:var(--red)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:0;overflow:hidden}
+.pad{padding:17px 20px}.panelhead{padding:14px 19px;border-bottom:1px solid var(--line)}
+#main{display:grid;gap:14px;align-items:stretch}
+#main.A{grid-template-columns:1fr 1.04fr}
+.column{display:flex;flex-direction:column;gap:14px;min-width:0}
+.anatomy{position:relative;flex:1;display:flex;flex-direction:column;background:linear-gradient(140deg,#162b30,#0c191e)}
+.maparea{background:linear-gradient(#87afbf0b 1px,transparent 1px),linear-gradient(90deg,#87afbf0b 1px,transparent 1px),radial-gradient(ellipse at center,#1d363c,transparent 68%);background-size:27px 27px,27px 27px,auto;display:flex;flex:1;align-items:center;justify-content:center}
+.bodymap{width:100%;height:clamp(340px,46vh,565px);display:block;overflow:visible}
+.bodymap g[data-do]{cursor:pointer;outline:none}
+.bodymap .tissue{stroke-width:1.3;stroke:var(--edge);fill:var(--fill)}
+.bodymap g[data-do]:hover .tissue,.bodymap g[data-do]:focus-visible .tissue{stroke:white;stroke-width:2.4}
+.bodymap .selected .tissue{stroke:var(--mint);stroke-width:2.3}
+.bodymap .selected rect,.bodymap g[data-do]:focus-visible rect,.bodymap g[data-do]:hover rect{fill:#19463e;stroke:var(--mint)}
+.bodymap .leader{fill:none;stroke-width:1.2;stroke:var(--edge)}
+.bodymap text{font:600 16px 'Segoe UI',sans-serif;fill:var(--text)}
+.bodymap .sub{font:700 12px var(--code);letter-spacing:.7px;fill:var(--edge)}
+.bodymap .detail{fill:none;stroke:#08151a;stroke-width:1.2;opacity:.55;pointer-events:none}
+.foot{padding:9px 16px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.log{height:102px;overflow-y:auto;padding:4px 18px 9px}.log p{display:flex;gap:12px;font-size:13px;padding:6px 0;border-bottom:1px solid #ffffff0c}
+.log time{font-size:12px;line-height:19px;color:var(--muted)}.log p:first-child time{color:var(--mint)}
+.link{color:var(--mint);font-size:13px;background:none;padding:4px 8px}
+.wound{display:flex;align-items:center;gap:12px;margin-top:8px}
+.drop{flex:none;width:10px;height:13px;background:currentColor;clip-path:polygon(50% 0,96% 63%,94% 81%,78% 97%,50% 100%,22% 97%,6% 81%,4% 63%)}
+.pill{font:700 12px var(--code);padding:4px 8px;background:#081416;border-radius:4px}
+.effects{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:10px 18px;border-top:1px solid var(--line);background:#0e1c20;font-size:13px}
+.med{padding:6px 10px;background:#213830;border-left:2px solid var(--mint);font-size:13px}
+.tabs{padding:0 10px;border-bottom:1px solid var(--line);gap:0}
+.tabs button{flex:1;background:none;padding:13px 6px;border-radius:0;color:var(--muted);border-bottom:3px solid transparent}
+.tabs button:hover,.tabs .on{color:var(--mint);border-color:var(--mint);background:#183430}
+.items{display:grid;gap:6px;padding:12px}
+.item{display:grid;grid-template-columns:38px 1fr auto auto;gap:12px;text-align:left;align-items:center;background:#182c31;border:1px solid transparent;padding:9px 12px}
+.item:hover,.item.on,.region.on,.pick.on{border-color:var(--mint);background:#1b3c36}
+.item.on b,.region.on b{color:var(--mint)}
+.item.missing{color:var(--muted);background-color:#101e22}
+.item svg,.mini{width:34px;height:34px;color:#bdd4d3}
+.item.on svg{color:var(--mint)}.qty{background:#0b181c;padding:5px 8px;border-radius:3px;font:600 14px var(--code)}
+.preview{padding:15px 18px;background:#0b191d;border-top:1px solid var(--line);margin-top:auto;display:grid;gap:10px}
+.primary{background:var(--mint);color:#09241e;padding:12px 18px;font-weight:700}
+.primary:hover{background:#b5ffdf}.stop{background:#62342d;color:#ffe1d7}
+.preview .primary,.preview .stop{width:100%;font-size:16px}
+.preview .track{height:6px}.preview p{font-size:14px}
+.care{display:flex;flex-direction:column;flex:1}
+.tools{font-size:13px;gap:6px}.tools button,.tools select{padding:8px 10px}
+.top{margin-bottom:10px}.top .tag{font-size:11px}
+#main.B{grid-template-columns:260px minmax(0,1fr) minmax(240px,27%);align-items:start}
+.region{width:100%;text-align:left;background:transparent;border:1px solid var(--line);padding:11px}
+.queue{display:grid;gap:7px;padding:12px}
+.B .log{height:250px}.B .bodymap{height:290px}.B .item{grid-template-columns:26px 1fr auto auto}
+.B .item svg{width:26px}
+.C{grid-template-columns:minmax(300px, .76fr) minmax(0,1.24fr)}
+.C .bodymap{height:clamp(320px,42vh,480px)}
+.C .items{grid-template-columns:repeat(2,minmax(0,1fr));padding:16px}
+.C .item{display:flex;flex-wrap:wrap;align-items:start;padding:15px;gap:10px;background-color:#16292e}
+.C .item span:nth-child(2){order:5;flex:0 0 100%}.C .item b{font-size:18px}.C .item svg{margin-right:auto}
+.C .queue{grid-template-columns:1fr 1fr}.C .region{padding:17px}.C .region b{font-size:18px}
+.C .steps{display:flex;gap:6px}.steps button{border-radius:0;flex:1;padding:14px 5px;background:#0e1b1e;color:var(--muted)}
+.steps .on{background:#1a453b;color:var(--mint);border-bottom:2px solid}
+.keys{display:flex;flex-wrap:wrap;gap:15px;color:var(--muted);font-size:13px;margin-top:15px;align-items:center}
+kbd{color:#eff8f6;border:1px solid #486166;border-radius:4px;padding:2px 6px;font-size:12px}
+.switch{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;background:#f5f1e6;color:#1d2730;border-radius:40px;padding:5px;box-shadow:0 8px 28px #0009;gap:10px;z-index:5}
+.switch button{border-radius:30px;background:#e0ddd2;color:inherit;font-size:20px;padding:4px 13px}.switch button:hover{background:#bfbbad}
+.switch b{min-width:165px;text-align:center;white-space:nowrap}
+dialog{color:var(--text);background:#112126;border:1px solid #466068;padding:22px;border-radius:12px;width:min(620px,94vw);max-height:85vh}
+dialog::backdrop{background:#020909bf}dialog p{margin:12px 0}dialog .log{height:auto;max-height:58vh;padding:6px 0}
+pre{white-space:pre-wrap;font-size:13px}button[aria-pressed=true]{color:var(--mint)}
+@media(min-width:1500px){body{font-size:17px}.item{padding:14px}.pad{padding:21px}.log{height:145px}.log p,small{font-size:15px}}
+@media(max-height:810px) and (min-width:950px){#app{padding-top:10px}.top,header{margin-bottom:7px}.pad,.panelhead,.preview{padding:9px 14px}.items{padding:8px;gap:4px}.item{padding:5px 10px}.log{height:76px}.bodymap{height:clamp(295px,44vh,358px)}.effects{padding:7px 12px}.column,#main{gap:9px}.keys{margin-top:9px}.switch{bottom:7px}.tabs button{padding:10px 4px}}
+@media(max-width:1060px){header,.top{flex-wrap:wrap;gap:10px}.life{min-width:230px}#main.B{grid-template-columns:220px minmax(0,1fr)}.B .column:last-child{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.B .log{height:220px}}
+@media(max-width:810px){#main.A,#main.B,#main.C{display:flex;flex-direction:column;align-items:stretch}.bodymap{height:auto}.B .column:last-child{display:flex}.tools{flex-wrap:wrap}.top>.tag{width:100%}.life{max-width:none}.C .region{padding:10px}.C .item{padding:10px}.item{gap:7px}header{gap:14px}.brand{width:100%}.tag{letter-spacing:.7px}.panelhead,.pad{padding:12px}.B .queue{grid-template-columns:1fr 1fr}.C .bodymap{height:auto}body{font-size:14px}.item small{font-size:12px}.keys{gap:9px}.switch{bottom:7px}.items{padding:8px}.item{padding:7px;grid-template-columns:28px 1fr auto auto}}
+</style>
+<body data-prototype><div id="app"><div id="toolbar"></div><div id="screen"></div></div><dialog id="modal"></dialog><script>
+
+const $=id=>document.getElementById(id),regions=['Head','Torso','Left arm','Right arm','Left leg','Right leg'],names=['Field dressing','Packing bandage','Elastic bandage','Hemostatic','Tourniquet','Remove tourniquet','Surgical kit','Morphine','Epinephrine']
+const layouts=['Body map','Injury queue','Guided care'],tabs=['Dressings','Procedures','Medication'],groups=[[0,1,2,3],[4,5,6],[7,8]]
+// Coverage, reopening chance, min and max delay for the simulated large wounds only.
+const tables=[
+[[1,70,100,500],[1,100,800,2000],[1.5,100,80,200],[.5,50,800,2000]],
+[[.6,40,200,1000],[.6,80,600,1000],[1.6,80,60,100],[.4,50,600,1000]],
+[[.5,60,100,800],[.5,90,500,2000],[1,90,50,200],[.5,40,500,2000]]]
+const woundName=['Velocity wound','Crush wound','Laceration'],rates=[.10,.05,.03]
+let layout=Math.max(0,['A','B','C'].indexOf(new URL(location.href).searchParams.get('variant'))),s,step=0,tab=0,sel=2,item=0,running=false,scenario=0,dialog='',last=performance.now(),dirty=true
+const modal=$('modal'),fmt=t=>[Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':'),num=n=>String(+n.toFixed(2)),clamp=n=>Math.max(0,Math.min(100,n)),clock=()=>fmt(s.t)
+function log(txt){s.log.unshift([clock(),txt]);dirty=true}
+function reset(i){
+ scenario=+i;sel=2;tab=step=item=0;running=false
+ s={hp:scenario===2?100:160,t:0,fraction:0,next:1,kit:[4,4,4,4,2,null,1,2,2],jobs:null,meds:[],log:[],food:null,regions:regions.map(()=>({pain:0,tq:null,w:[]})),note:''}
+ let arm=s.regions[2],leg=s.regions[5]
+ function add(r,type,n=1){r.w.push({type,n,open:n,sealed:0,covered:[]})}
+ add(arm,0,scenario===1?2:1);if(scenario===3)add(arm,2)
+ add(leg,1);arm.pain=scenario===2?80:45;leg.pain=scenario===2?60:80
+ log('Right leg · Large crush wound · inferred location')
+ log('Left arm · '+(scenario===1?'Two large velocity wounds':scenario===3?'Large velocity wound and laceration':'Large velocity wound'))
+ if(scenario===2){arm.tq=0;s.kit[4]--;log('Left arm · Tourniquet fitted')}
+ dirty=true
+}
+const at=()=>s.regions[sel],open=r=>r.w.reduce((a,w)=>a+w.open,0),covered=w=>w.covered.reduce((a,p)=>a+p.amount,0),drain=(r,i)=>r.tq!==null?0:Math.min([.9,1,.3,.3,.5,.5][i],r.w.reduce((a,w)=>a+w.open*rates[w.type],0))
+function total(){let [h,b,...l]=s.regions.map(drain),core=Math.min(1,h+b);return (core+(1-core)*Math.min(1,l.reduce((a,x)=>a+x,0)))*25/3}
+const ages=id=>s.meds.filter(m=>m.id===id&&m.start!==null).map(m=>s.t-m.start)
+const relief=()=>Math.max(0,...ages(7).map(a=>80*Math.min(1,(a/30)**2)*(1-a/1800)))
+const epi=()=>ages(8).some(a=>a>=10&&a<120)
+const pain=r=>clamp(r.pain-relief()), band=r=>pain(r)>=75?'Severe':pain(r)>=50?'High':pain(r)>=25?'Moderate':pain(r)>.001?'Mild':'No'
+function effects(){
+ let a=s.regions.map(pain),p=[]
+ if(epi())p.push('Function restored temporarily')
+ else {if(Math.max(a[2],a[3])>=50)p.push('Unsteady aim');if(Math.max(a[4],a[5])>=50)p.push('Sprint blocked')}
+ if(relief()>.01)p.push('Pain relief')
+ return p.join(' · ')||'No ability penalties'
+}
+function status(r){return r.tq!==null?'Tourniquet':open(r)>0?'Bleeding':r.w.some(w=>covered(w)>0)?'Bandaged':r.w.length?'Stitched':'Healthy'}
+const tone=r=>r.tq!==null?'warn':open(r)>0?'hot':r.w.length?'good':'muted'
+function plan(id){
+ let r=at(),why='',detail='',seconds=0,hits=[],short='',risk=[],stock=s.kit[id]
+ if(id<4){
+  let left=1
+  for(let w of r.w.filter(w=>w.open>0).sort((a,b)=>tables[b.type][id][0]*b.open*rates[b.type]-tables[a.type][id][0]*a.open*rates[a.type])){
+   if(left<=0)break
+   let [capacity,chance,lo,hi]=tables[w.type][id],scaled=capacity*left,amount=Math.min(w.open,scaled)
+   hits.push({w,amount,chance,lo,hi});risk.push(chance)
+   seconds+=8*(.666+.334*amount/scaled);left-=amount/scaled
+  }
+  seconds=Math.max(2.25,seconds+4-(hits.length>1?2*hits.length:0))
+  if(!hits.length)why=r.w.length?'No open bleeding wound to dress.':'Healthy region. Select a bleeding wound.'
+  let impact=hits.reduce((a,h)=>a+h.amount,0)
+  short=hits.length?`Covers ${num(impact)} of ${num(open(r))} · ${Math.max(...risk)}% reopen risk`:'No open wound'
+  detail=hits.map(h=>`${woundName[h.w.type]} · covers ${num(h.amount)} · ${h.chance}% reopening risk`).join(' / ')
+  if(hits.length)detail+=` · ${num(open(r)-impact)} left open`
+ }else if(id===4||id===5){
+  seconds=7;short=id===4?'Temporarily suppress limb bleeding':'Return fitted item to kit'
+  if(sel<2)why='Tourniquets require an arm or leg.'
+  else if(id===4)why=r.tq!==null?'Already fitted.':!open(r)?'Requires an open bleeding wound.':''
+  else if(r.tq===null)why='No tourniquet on this limb.'
+  detail=id===4?'Wounds stay open. Prolonged use can cause pain.':`${num(open(r))} open. Remaining wounds resume bleeding. Delayed items on this limb activate.`
+ }else if(id===6){
+  seconds=5;short='Permanently secure one group'
+  if(open(r)>0)why='Dress all open wounds first, even under a tourniquet.'
+  else if(!r.w.some(w=>covered(w)>0))why='No bandaged wound to stitch.'
+  detail='One group per step. Reusable kit. No HP restored.'
+ }else{
+  seconds=5;short=id===7?'Gradual pain relief':'Temporary function through pain'
+  if(sel<2)why='Choose an arm or leg, including a healthy one.'
+  detail=(r.tq!==null?'Delayed until this tourniquet comes off. ':'')+(id===7?'Lowers perceived pain across all regions.':'Restores aim and sprint temporarily. Pain remains.')+' Bleeding continues.'
+ }
+ if(stock===0)why='Out of stock.'
+ if(!s.hp)why='Simulation ended. Reset to try again.'
+ return {id,why,seconds,hits,detail,short,stock}
+}
+function begin(confirm=false){
+ if(s.jobs)return
+ let p=plan(item)
+ if(p.why)return
+ let repeat=item>=7&&s.meds.some(m=>m.id===item)
+ if(!confirm&&item>=7&&(repeat||at().tq!==null))return show('confirm')
+ if(item!==5)s.kit[item]--
+ s.jobs={...p,end:s.t+p.seconds,region:sel}
+ log(`${regions[sel]} · Started ${names[item]}${item===5?'':' · reserved'}`)
+ run(true)
+}
+function cancel(reason='Cancelled'){
+ let j=s.jobs;if(!j)return
+ if(j.id!==5)s.kit[j.id]++
+ s.jobs=null;log(`${reason} · ${names[j.id]} · ${regions[j.region]}${j.id===5?' · still fitted':' · refunded'}`)
+}
+function complete(){
+ let j=s.jobs,r=s.regions[j.region],id=j.id,msg=names[id]
+ if(id<4){
+  for(let {w,amount,chance,lo,hi} of j.hits){
+   w.open=Math.max(0,w.open-amount)
+   w.covered.push({amount,chance,due:Math.random()*100<chance?s.t+lo+Math.random()*(hi-lo):null})
+  }
+  msg+=` · ${num(open(r))} open`
+ }else if(id===4){r.tq=s.t;msg+=' fitted'}
+ else if(id===5){r.tq=null;s.kit[4]++;msg+=' · returned'
+  for(let m of s.meds)if(m.region===sel&&m.start===null){m.start=s.t;log(`${names[m.id]} · released on ${regions[sel]}`)}
+ }else if(id===6){
+  let w=r.w.find(w=>covered(w)>0);if(!w||open(r)>0)return cancel('Region changed')
+  s.kit[6]++;w.sealed+=covered(w);w.covered=[];msg=`Stitched ${woundName[w.type].toLowerCase()} group`
+ }else{
+  s.meds.push({region:sel,id,start:r.tq!==null?null:s.t});msg+=r.tq!==null?' · delayed':' · taking effect'
+ }
+ s.jobs=null;log(`${regions[sel]} · ${msg}`)
+ if(!total())s.fraction=0
+}
+function run(value){running=value&&s.hp>0;last=performance.now();dirty=true}
+function advance(dt){
+ if(!s.hp)return
+ let end=s.t+dt
+ while(s.t<end-1e-7&&s.hp){
+  let t=Math.min(end,s.next,s.jobs?.end??Infinity,s.food??Infinity)
+  for(let r of s.regions)for(let w of r.w)for(let p of w.covered)if(p.due!==null)t=Math.min(t,p.due)
+  let gap=t-s.t;s.fraction+=total()*gap
+  for(let r of s.regions)r.pain=clamp(Math.max(r.pain-gap/9,r.tq===null?0:(t-r.tq-120)/10))
+  s.t=t
+  if(s.t>=s.next||s.jobs?.end===t||s.regions.some(r=>r.w.some(w=>w.covered.some(p=>p.due===t)))){
+   let points=Math.floor(s.fraction+1e-8);s.fraction=Math.max(0,s.fraction-points);s.hp=Math.max(0,s.hp-points)
+   if(t>=s.next)s.next++
+   if(!s.hp){cancel('Interrupted');log('0 HP · simulation ended');run(false);break}
+  }
+  if(s.food===t){s.food=null;gain(50)}
+  s.regions.forEach((r,i)=>r.w.forEach(w=>{
+   w.covered=w.covered.filter(p=>{
+    if(p.due!==t)return true
+    w.open+=p.amount
+    log(`${regions[i]} · ${num(p.amount)} reopened${r.tq!==null?' under tourniquet':''}`)
+    if(s.jobs?.id===6&&sel===i)cancel('Reopened')
+    return false
+   })
+  }))
+  if(s.jobs?.end===t)complete()
+  s.meds=s.meds.filter(m=>{
+   if(m.start===null||t-m.start<(m.id===7?1800:120))return true
+   log(`${names[m.id]} · expired`);return false
+  })
+ }
+}
+function gain(n){let before=s.hp;s.hp=Math.min(220,s.hp+n);log(`Food simulation · +${s.hp-before} HP · wounds unchanged`)}
+
+function icon(i){
+ let paths=[
+ 'M4 13 20 4l8 4v15l-16 9-8-4zM4 13l8 4 16-9M12 17v15M9 11l8 4v6l6-3v-6l-8-4M16 25l8-4',
+ 'M6 5h24v26H6zM6 9h24M6 27h24M12 18h12m-6-6v12',
+ 'M9 11q7-9 18-3c9 5 3 21-6 19L8 24C1 23 2 12 9 11ZM22 27c-9-3-3-20 5-19M4 19v10l13 3M25 15c3-2 4 3 0 6s-4-3 0-6Z',
+ 'M6 4h24v28H6zM6 8h24M6 28h24M18 11Q7 24 18 25q11-1 0-14ZM18 15v6m-3-3h6',
+ 'M4 12h28v13H4zM12 9h11v19H12zM17 14v9M4 17h8m11 0h9M6 5l23 3',
+ 'M4 15h28v10H4zM14 12h8v16h-8zM6 10V4l6 4m18 2V4l-6 4',
+ 'M4 10h28v20H4zM12 10V6h12v4M18 14v12m-6-6h12',
+ 'M5 31l7-7m-3-3 6 6 13-13-6-6Zm10-15 11 11m-5-6 5-5m-2-2 5 5M14 17l3 3m1-7 3 3',
+ 'M5 30l6-6m-2-3 6 6 14-14-6-6ZM20 5l11 11M8 15l-3 4h6l-2 5M19 11l6 6'
+ ]
+ return `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[i]}"/></svg>`
+}
+function bodyMap(){
+ let head='M-13 54L-14 47Q-18 45-18 36Q-20 33-18 30L-17 19Q-15 6 0 6Q15 6 17 19L18 30Q20 33 18 36Q18 45 14 47L13 54L0 61Z'
+ let torso='M-12 54L0 63L12 54L14 65Q23 72 43 77L49 104L40 126L34 141L32 165L38 185L42 201L25 208L6 219H-6L-25 208L-42 201L-38 185L-32 165L-34 141L-40 126L-49 104L-43 77Q-23 72-14 65Z'
+ let arm='M44 77Q62 76 67 94L69 110Q77 125 78 142L82 150Q91 159 94 180L102 209L111 218L116 236Q115 240 112 236L107 228L111 247Q109 251 107 247L103 233L105 249Q103 253 101 248L98 233L98 247Q96 250 94 245L92 231L91 240Q89 244 88 239L87 220L89 209Q69 181 68 165L64 153L53 136L47 118L43 120L51 104Z'
+ let leg='M42 204Q51 243 42 273L38 292L39 307Q45 327 38 349L31 382L33 398L42 410Q45 416 41 421L23 423L17 421L16 413L20 398L18 383L12 340L12 320L15 303L11 282Q4 257 3 221L23 211Z'
+ let muscles=['M-14 27L-5 30L-9 32M14 27L5 30L9 32M0 30L-3 40H3M-7 47H7M-15 36L-12 43L-5 53H5L12 43L15 36',
+ 'M13 68L3 88L36 80M0 88V179M4 91Q33 77 44 100L39 117Q21 126 3 117ZM39 120L25 136L30 160L34 171M32 130L24 127L16 123L4 124L3 141L18 139L20 129M4 144L18 142L20 155L4 158ZM4 161L19 158L17 174L3 177ZM37 184L21 177L2 187L5 210L16 198L39 195M32 163L22 172M32 152L23 163M33 143L24 153',
+ 'M50 83Q69 96 53 116M65 102L58 119L62 135L73 145L73 128L67 113M65 152L78 151M73 156Q85 160 96 201L87 190L76 171M90 210L101 207M92 216L100 225',
+ 'M40 212L20 243L16 274L24 287L36 280L43 232M9 225Q12 239 17 247M38 220Q41 262 27 281M20 290Q25 285 34 289L33 301L25 304L19 300ZM17 309L23 316L24 345L26 382M36 305L28 320L29 366M17 318L17 340L23 360M21 396L31 395M20 405L31 404']
+ const atXY=[[0,32,382,18],[-26,106,6,56],[70,143,382,141],[-70,143,6,174],[24,287,382,326],[-24,287,6,301]]
+ return `<section class="panel anatomy"><div class="row panelhead"><span class="tag">Body map</span><span class="muted">Front view · your left & right</span></div><div class="maparea"><svg class="bodymap" viewBox="0 0 520 436" aria-label="Select your body region">
+ <defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V5" stroke="#fff" stroke-opacity=".17"/></pattern></defs>
+ <g stroke="#75999b" fill="none" opacity=".26"><path stroke-dasharray="4 6" d="M260 0V436M130 217H390"/><circle cx="260" cy="217" r="127" stroke-dasharray="1 7" stroke-width="4"/></g>
+ ${atXY.map(([x,y,l,t],i)=>{
+ let r=s.regions[i],side=i%2===1&&i>1?-1:1,kind=i<2?i:i<4?2:3
+ let [edge,fill]=r.tq!==null?['#ffd085','#785126']:open(r)>0?['#ff9176','#a43e34']:r.w.length?['#86ecc5','#256053']:['#9ab5ba','#42585f']
+ let near=l>260?l:l+132
+ let d=[head,torso,arm,leg][kind]
+ return `<g style="--edge:${edge};--fill:${fill}" class="${sel===i?'selected':''}" data-do="region" data-v="${i}" role="button" aria-label="${regions[i]} · ${status(r)}" aria-pressed="${sel===i}" tabindex="0">
+ <g transform="translate(260 0) scale(${side} 1)"><path class="tissue" d="${d}"/><path d="${d}" fill="url(#hatch)"/><path class="detail" d="${muscles[kind]}"/>${i===1?`<path class="detail" transform="scale(-1 1)" d="${muscles[kind]}"/>`:''}</g>
+ <path class="leader" d="M${260+x} ${y} H${260+x+(l>260?28:-28)} L${near+(l>260?-12:12)} ${t+26} H${near}"/>
+ <circle cx="${260+x}" cy="${y}" r="${r.w.length?6:3.5}" stroke="${edge}" fill="#081317" stroke-width="2"/>
+ ${r.w.length?`<circle cx="${260+x}" cy="${y}" r="10" stroke="${edge}" fill="none"/>`:''}
+ <rect x="${l}" y="${t}" width="132" height="55" rx="5" fill="#102127" stroke="${sel===i?'#81efc4':'#3e5359'}"/>
+ <text x="${l+10}" y="${t+21}">${regions[i]}</text><text class="sub" x="${l+10}" y="${t+41}">${status(r).toUpperCase()}</text>${sel===i?`<path fill="#81efc4" d="M${l+114} ${t+9}h9v9z"/>`:''}</g>`}).join('')}</svg></div>
+ <div class="row foot"><span>${s.regions.filter(r=>r.w.length).length} injured regions</span><span class="hot">${s.regions.filter((r,i)=>drain(r,i)>0).length} bleeding</span><span>${s.regions.filter(r=>r.tq!==null).length} tourniqueted</span></div></section>`
+}
+function historyList(full=false){
+ return `<section class="panel"><div class="row panelhead"><span class="tag">Activity · ${s.log.length}</span>${full?'':btn('history','Full history ↗',0,'link')}</div><div class="log" tabindex="0">${s.log.slice(0,full?undefined:12).map(([t,msg])=>`<p><time>${t}</time>${msg}</p>`).join('')}</div></section>`
+}
+function btn(action,label,v=0,cls='',disabled=false){return `<button type="button" data-do="${action}" data-v="${v}" class="${cls}" ${disabled?'disabled':''}>${label}</button>`}
+function exam(){
+ let r=at()
+ return `<section class="panel"><div class="pad"><div class="row"><span class="tag">Examination</span><span class="pill ${pain(r)>=50?'warn':''}">${band(r)} pain</span></div>
+ <div class="row"><h2>${regions[sel]}</h2><strong class="${tone(r)}">${status(r)}</strong></div>
+ ${r.w.map(w=>`<div class="wound"><i class="drop ${tone(r)}"></i><div><b>${w.n>1?w.n+' × ':''}Large ${woundName[w.type].toLowerCase()}</b>${sel===5?' <small style="display:inline">· inferred</small>':''}
+ <small>${num(w.open)} open · ${num(covered(w))} bandaged · ${w.sealed} stitched${covered(w)>0?' · '+Math.max(...w.covered.map(p=>p.chance))+'% max reopen risk':''}</small></div></div>`).join('')||'<small>No wounds here. Choose an injured region for wound care.</small>'}
+ ${r.tq!==null?'<small class="warn">Bleeding suppressed. Check open wounds before removal.</small>':''}</div>
+ <div class="effects"><span class="tag">Overall</span><span class="warn">${effects()}</span>${s.meds.map(m=>`<span class="med">${names[m.id]} · ${regions[m.region]} · ${m.start===null?'Delayed by tourniquet':s.t-m.start<(m.id===7?30:10)?'Taking effect':s.t-m.start>(m.id===7?1500:105)?'Wearing off':'Active'}</span>`).join('')}</div></section>`
+}
+function queue(sorted=false){
+ let order=regions.map((_,i)=>i)
+ if(sorted)order.sort((a,b)=>drain(s.regions[b],b)-drain(s.regions[a],a)||s.regions[b].w.length-s.regions[a].w.length)
+ return `<div class="queue">${order.map(i=>{let r=s.regions[i];return btn('region',`<span class="row"><b>${regions[i]}</b>${open(r)?`<i class="drop ${tone(r)}"></i>`:''}</span><small class="${tone(r)}">${status(r)}</small><small>${band(r)} pain</small>`,i,'region '+(sel===i?'on':''),!!s.jobs)}).join('')}</div>`
+}
+function picker(){
+ return `<div class="tabs">${tabs.map((x,i)=>btn('tab',x,i,tab===i?'on':'',!!s.jobs)).join('')}</div><div class="items">${groups[tab].map(i=>{
+ let p=plan(i)
+ return btn('pick',`${icon(i)}<span><b>${names[i]}</b><small>${p.why||p.short}</small></span><span class="mono muted">${p.why?'—':num(p.seconds)+'s'}</span><span class="qty">${p.stock===null?'↩':'×'+p.stock}</span>`,i,'item '+(i===item?'on ':'')+(p.why?'missing':''),!!s.jobs)
+ }).join('')}</div>`
+}
+function preview(){
+ let p=plan(item),j=s.jobs,remaining=j?j.end-s.t:0
+ if(!s.hp)return `<div class="preview"><b class="hot">0 HP · Simulation ended</b>${btn('reset','Restart this case',0,'primary')}</div>`
+ if(j)return `<div class="preview"><div class="row"><b>${names[j.id]} · ${regions[sel]}</b><time>${remaining.toFixed(1)}s ${running?'':'· paused'}</time></div><div class="track"><div style="width:${100*(1-remaining/j.seconds)}%"></div></div>${btn('cancel','Cancel treatment · Esc',0,'stop')}</div>`
+ return `<div class="preview"><div class="row"><b>${names[item]} · ${regions[sel]}</b><span class="mono">${p.why?'Unavailable':num(p.seconds)+'s'}</span></div><p class="${p.why||item>=7&&at().tq!==null?'warn':'muted'}">${p.why||p.detail}</p>${btn('start',p.why?'Cannot use here':`${item===5?'Remove':item===6?'Stitch':'Use'} ${item===6?'':names[item]} · ${regions[sel]}`,0,'primary',!!p.why)}</div>`
+}
+
+function VariantA(){return `<div class="column">${bodyMap()}${historyList()}</div><div class="column">${exam()}<section class="panel care">${picker()}${preview()}</section></div>`}
+function VariantB(){return `<section class="panel"><div class="panelhead tag">By blood loss</div>${queue(true)}</section><div class="column">${exam()}<section class="panel care">${picker()}${preview()}</section></div><div class="column">${historyList()}${bodyMap()}</div>`}
+function VariantC(){
+ return `<div class="column">${bodyMap()}${exam()}</div><section class="panel care"><div class="steps">${['1 · Locate','2 · Treat','3 · Review'].map((n,i)=>btn('step',n,i,i===step?'on':'',!!s.jobs)).join('')}</div>
+ ${step===0?`<div class="pad"><h2>Where does it hurt?</h2><p class="muted">Choose a region to inspect its treatment options.</p></div>${queue()}<div class="pad">${btn('step','Treat '+regions[sel]+' →',1,'primary')}</div>`:step===1?`<div class="row pad"><h3>${regions[sel]} · Choose care</h3>${btn('step','Change region',0,'link',!!s.jobs)}</div>${picker()}${preview()}`:`<div class="pad stack"><h2>Treatment record</h2>${historyList(true)}${btn('step','Check another region',0,'primary')}</div>`}
+ </section>`
+}
+function PrototypeSwitcher(){return `<nav class="switch" aria-label="Prototype layout"><button type="button" data-do="switch" data-v="-1" aria-label="Previous layout">←</button><b>${'ABC'[layout]} &nbsp; ${layouts[layout]}</b><button type="button" data-do="switch" data-v="1" aria-label="Next layout">→</button></nav>`}
+function view(){
+ let f=document.activeElement,focus=f?.dataset.do,oldV=f?.dataset.v,scroll=document.querySelector('#main .log')?.scrollTop||0
+ if(modal.open||pointer)return
+ if(!$('case'))$('toolbar').innerHTML=`<div class="row top"><span class="tag">GTA ACE Medical &nbsp; / &nbsp; UI prototype · simulated</span><div class="tools"><select id="case" aria-label="Reset to scenario">${['Arm + leg','Two arm wounds','Delayed medication','Mixed arm wounds'].map((n,i)=>`<option value="${i}">${n}</option>`).join('')}</select>${btn('reset','Reset')}${btn('diagnostic','State')}${btn('help','Controls')}</div></div>`
+ $('case').disabled=!!s.jobs
+ $('screen').innerHTML=`
+ <header><div class="brand"><i class="emblem"></i><div><h1>Field care</h1><span class="tag">Self treatment</span></div></div>
+ <div class="life ${s.hp<=50?'danger':''}"><div class="row"><div><strong>${s.hp}</strong> <span class="muted">/ 220 HP</span></div><span class="mono ${total()?'hot':'good'}">${total()?'−'+num(total())+' HP/s':'Bleeding controlled'}</span></div><div class="track"><div style="width:${s.hp/2.2}%"></div></div></div>
+ <div class="tools wrap"><span class="mono ${running?'good':'warn'}">${clock()} ${running?'Live':'Paused'}</span>${btn('run',running?'Ⅱ Pause':'▶ Play',0,'',!s.hp)}${btn('skip','+10s',10,'',!s.hp)}${btn('skip','+60s',60,'',!s.hp)}${btn('eat',s.food!==null?'Eating…':'Eat',0,'',!s.hp||!!s.jobs||s.food!==null)}</div></header>
+ <main id="main" class="${'ABC'[layout]}">${[VariantA,VariantB,VariantC][layout]()}</main>
+ <div class="keys"><span><kbd>W S</kbd> Region</span><span><kbd>Q E</kbd> Category</span><span><kbd>↑ ↓</kbd> Item</span><span><kbd>Enter</kbd> Select</span><span><kbd>Esc</kbd> Cancel / close</span><span><kbd>← →</kbd> Layout</span>${padSeen?'<span class="good">Controller connected</span>':''}</div>
+ ${document.body.hasAttribute('data-prototype')?PrototypeSwitcher():''}`
+ if(scroll&&document.querySelector('#main .log'))document.querySelector('#main .log').scrollTop=scroll
+ let target=focus?document.querySelector(`#app [data-do="${focus}"][data-v="${oldV}"]:not(:disabled)`):null
+ if(target)target.focus({preventScroll:true})
+ dirty=false
+}
+let pointer=false,padSeen=false
+function show(id){
+ dialog=id
+ let contents={
+ history:`${historyList(true)}`,
+ help:`<h2>Try it your way</h2><p>This is a throwaway simulation. The clock starts paused. Starting care or eating starts time. Closing an overlay keeps time moving. Pause or use the time jumps for inspection.</p>
+ <p>Identify both wounds. Try a healthy region, start and cancel a dressing, then treat the arm. Check your remaining supplies and the leg. Try eating. In the delayed medication case, check what happens when you remove the tourniquet.</p>
+ <p><b>Mouse</b> · Pick a region, select an item to preview it, then press the action button. Use Reset to restore the case.</p>
+ <p><b>Keyboard</b> · W/S regions · Q/E categories · ↑/↓ items · Enter use · Esc cancel, close or reopen · H history · P pause · ←/→ layouts. Tab and Enter also work.</p>
+ <p><b>Standard controller</b> · D-pad left/right regions · up/down items · LB/RB categories · A confirm · B cancel/back · Y history · X pause. Press a button to connect. Use the bottom arrows to compare layouts.</p>
+ <p>In the guided view, select a body region to continue. Use the steps to go back. A hidden tab pauses this demo. Closing care cancels an action. To simulate a hit interrupt, press I during treatment.</p>`,
+ diagnostic:`<h2>Simulation state</h2><p>Snapshot of simulated values. Exact medication and reopening timers are for diagnostics only. No save writes.</p><pre>${JSON.stringify({view:'ABC'[layout],running,selected:regions[sel],item:names[item],lossPerSecond:total(),relief:relief(),functionRestored:epi(),stockOrder:names,bodyOrder:regions,woundTypes:woundName,...s},(k,v)=>typeof v==='number'?+v.toFixed(3):v,2)}</pre>`,
+ confirm:`<h2>${names[item]} · ${regions[sel]}</h2>${at().tq!==null?'<p class="warn">Tourniquet fitted. This item will be spent now and delayed until removal on this limb.</p>':''}${s.meds.some(m=>m.id===item)?'<p class="warn">Already active or waiting. Another use spends a second item. Effects do not stack.</p>':''}<p>Continue with this item?</p>${btn('yes','Confirm use',0,'primary')}`,
+ closed:`<h2>Medical screen closed</h2><p>Simulated world · current health <strong id="closedhp">${s.hp}</strong> HP</p><p>Any unfinished action was cancelled. Time follows the simulation clock.</p>`
+ }
+ modal.innerHTML=`${contents[id]}<div class="row" style="margin-top:15px">${btn('dismiss',id==='confirm'?'Back without using':id==='closed'?'Reopen care':'Close')}</div>`
+ modal.showModal();modal.querySelector('[data-do=dismiss]').focus()
+}
+function dismiss(){dialog='';modal.close();dirty=true}
+function chooseRegion(i){sel=i;if(layout===2)step=1}
+function action(a,v=0){
+ if(!a)return
+ if(modal.open){
+  if(a==='yes'){dismiss();begin(true)}
+  else if(a==='dismiss'||a==='back')dismiss()
+  view();return
+ }
+ if(s.jobs&&['region','tab','pick','step','start','eat'].includes(a))return
+ switch(a){
+ case 'reset':reset(scenario);break
+ case 'switch':if(!document.body.hasAttribute('data-prototype'))break
+  layout=(layout+v+3)%3;step=s.jobs?1:0
+  let u=new URL(location.href);u.searchParams.set('variant','ABC'[layout])
+  try{history.replaceState(null,'',u)}catch{/* Some browsers disallow changing local file URLs. */}
+  break
+ case 'region':chooseRegion(v);break
+ case 'tab':tab=v;item=groups[tab][0];if(layout===2)step=1;break
+ case 'pick':item=v;if(layout===2)step=1;break
+ case 'step':step=v;break
+ case 'run':run(!running);break
+ case 'skip':advance(v);last=performance.now();break
+ case 'eat':if(s.hp&&s.food===null){gain(32);s.food=s.t+5.032;run(true)}break
+ case 'start':begin();break
+ case 'cancel':cancel();break
+ case 'interrupt':cancel('Hit interrupted care');break
+ case 'back':if(s.jobs)cancel();else if(layout===2&&step)step--;else show('closed');break
+ default:show(a)
+ }
+ dirty=true;view()
+}
+function key(k){
+ if(modal.open){if(k==='Escape')action('back');else if(k==='Enter')action(dialog==='confirm'?'yes':'dismiss');return}
+ if(k==='ArrowLeft'||k==='ArrowRight')return action('switch',k==='ArrowLeft'?-1:1)
+ if(k==='w'||k==='s')return action('region',(sel+(k==='s'?1:5))%6)
+ if(k==='e'||k==='q')return action('tab',(tab+(k==='e'?1:2))%3)
+ let g=groups[tab]
+ if(k==='ArrowUp'||k==='ArrowDown')return action('pick',g[(g.indexOf(item)+(k==='ArrowUp'?g.length-1:1))%g.length])
+ if(k==='Enter'&&layout===2&&step!==1)return action('step',step===0?1:0)
+ let a={Enter:'start',Escape:'back',h:'history',p:'run',i:'interrupt'}[k]
+ if(a)action(a)
+}
+document.addEventListener('pointerdown',()=>pointer=true)
+for(let n of ['pointerup','pointercancel'])document.addEventListener(n,()=>pointer=false)
+document.addEventListener('click',e=>{let el=e.target.closest('[data-do]');if(el&&!el.disabled){if(e.detail&&document.activeElement?.blur)document.activeElement.blur();action(el.dataset.do,Number(el.dataset.v))}})
+document.addEventListener('change',e=>{if(e.target.id==='case'){reset(e.target.value);e.target.blur();view()}})
+modal.addEventListener('cancel',e=>{e.preventDefault();dismiss();view()})
+let kbTab=false
+document.addEventListener('keydown',e=>{
+ if(e.key==='Tab'){kbTab=true;return}
+ if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,textarea,select,[contenteditable]'))return
+ let k=e.key.length===1?e.key.toLowerCase():e.key
+ if(k==='Enter'&&(kbTab||modal.open)&&e.target.closest('[data-do]')){
+  e.preventDefault();if(!e.repeat){let t=e.target.closest('[data-do]');action(t.dataset.do,+t.dataset.v)}return
+ }
+ if(!['w','s','q','e','i','p','h','Enter','Escape','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k))return
+ e.preventDefault();kbTab=false;if(e.repeat)return
+ document.activeElement?.blur?.();key(k)
+})
+document.addEventListener('pointerdown',()=>kbTab=false)
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pointer=false;run(false)}})
+let previous=[],lastDraw=0
+function tick(now){
+ if(!document.hidden&&navigator.getGamepads){
+  let pad=Array.from(navigator.getGamepads()).find(p=>p?.mapping==='standard')
+  if(pad){if(!padSeen)dirty=true;padSeen=true
+   for(let [idx,k] of Object.entries({0:'Enter',1:'Escape',2:'p',3:'h',4:'q',5:'e',12:'ArrowUp',13:'ArrowDown',14:'w',15:'s'})){
+    let down=pad.buttons[idx]?.pressed;if(down&&!previous[idx])key(k);previous[idx]=down
+   }
+  }else if(padSeen){padSeen=false;previous=[];dirty=true}
+ }
+ let dt=Math.max(0,(now-last)/1000);last=now
+ if(running&&dt<1)advance(dt)
+ else if(dt>=1&&running)run(false)
+ if(dialog==='closed')$('closedhp').textContent=s.hp
+ if(dialog==='history'&&modal.querySelectorAll('.log p').length!==s.log.length){
+  let old=modal.querySelector('.log'),scroll=old.scrollTop,height=old.scrollHeight
+  modal.querySelector('section').outerHTML=historyList(true)
+  let fresh=modal.querySelector('.log')
+  if(scroll)fresh.scrollTop=scroll+fresh.scrollHeight-height
+ }
+ if((dirty||running&&now-lastDraw>(s.jobs?110:500))&&!modal.open&&!pointer){view();lastDraw=now}
+ requestAnimationFrame(tick)
+}
+reset(0);view();requestAnimationFrame(tick)
+
+</script></body></html>
