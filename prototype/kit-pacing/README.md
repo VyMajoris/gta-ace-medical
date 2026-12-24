@@ -31,6 +31,21 @@ Note where you hesitated and any useful option you missed. **Balance** changes t
 | Hard landing | 100% | 100% | 100% | 134 | 1 |
 | Last second, 14 HP | 100% | 0% | 0% | 3 | 1 |
 
+### Slower choices
+
+The first table assumes quick choices. In [the owner's first live treatment run](https://github.com/VyMajoris/gta-ace-medical/issues/20#issuecomment-8007371661), the first dressing began at about 38 s and the second about 17 s after the first ended. That was one run on an unfamiliar screen at 160 simulated HP, so treat these as slow examples. `node compare.mjs 2000 pace` applies the same pause before every action.
+
+| Case, dressing first | 10 s | 17 s | 25 s | 38 s |
+| --- | ---: | ---: | ---: | ---: |
+| Arm + leg | 100% | 100% | 100% | 83% |
+| Two wounds, one arm | 100% | 100% | 100% | 0% |
+| Gunfire burst | 100% | 99% | 51% | 1% |
+| Fist fight | 50% | 12% | 2% | 0% |
+
+The truck strike and hard landing stay at 100%. Stopping the most bleeding per second, which can put a tourniquet on first, keeps both arm cases at 100% even at 38 s and gunfire at 57%. It does not help the fist fight. **Choosing speed may matter more than kit size.** Check your own times in **Review run**.
+
+### Order, balance and supplies
+
 - **Tourniquet first** leaves 84 HP in both opening cases, against 77 and 70. In the last-second case it still works at a 6 s pause.
 - **The fist fight is the hard case.** It leaves 68 HP and many small wounds on the head and torso, where tourniquets cannot help. Using field dressings first survives 74% of the time at 3 s and 33% at 6 s. Bleeding ×0.75 raises the 6 s result from 84% to 93%. Bleeding ×1.25 lowers it to 62%.
 - **One kit** lasts a median of 3 encounters dressing first, or 5 when choosing whatever stops the most bleeding per second. With six of each dressing both reach 5. With two of each, 1.

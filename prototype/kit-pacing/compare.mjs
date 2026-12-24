@@ -1,5 +1,5 @@
-// Throwaway. Runs the page's own model in bulk: node compare.mjs [seeds] [scenarios|balance|campaign]
-// The three sections are independent, so run them side by side for large seed counts.
+// Throwaway. Runs the page's own model in bulk: node compare.mjs [seeds] [scenarios|pace|balance|campaign]
+// The four sections are independent, so run them side by side for large seed counts.
 import fs from 'node:fs'
 const html=fs.readFileSync(new URL('./kit-pacing.html',import.meta.url),'utf8')
 const Care=new Function(html.match(/<script id="model">([\s\S]*?)<\/script>/)[1]+';return Care')()
@@ -16,6 +16,11 @@ if(want('scenarios'))for(const sc of SCENARIOS.filter(x=>x.id!=='campaign')){
  console.log(`### ${sc.name}\n`)
  table(['Order','Fully treated at 0 s','3 s','6 s','10 s','At 3 s: final HP','bleeding stopped','dressings','had a reopening','died with no dressings left'],keys.map(k=>{
   let r=[0,3,6,10].map(d=>batch(sc.id,k,d)),m=r[1];return [ORDERS[k].name,...r.map(x=>pct(x.live,N)),m.hp??'—',m.ctl===null?'—':Math.round(m.ctl)+' s',m.items,pct(m.re,N),pct(m.dry,N)]}))
+}
+if(want('pace')){
+console.log('### Slower choices, fully treated\n')
+const slow=[10,17,25,38]
+table(['Case','Order',...slow.map(d=>d+' s')],SCENARIOS.filter(x=>x.id!=='campaign').flatMap(sc=>['dress','triage'].map(k=>[sc.name,ORDERS[k].name,...slow.map(d=>pct(batch(sc.id,k,d).live,N))])))
 }
 if(want('balance')){
 console.log('### Balance, fully treated at a 6 s pause\n')
