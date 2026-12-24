@@ -14,6 +14,7 @@ The early investigations live in separate Git branches and were developed in sib
 | External storage, save bridge, identity and rollback | `research/storage` | [Save identity](https://github.com/VyMajoris/gta-ace-medical/blob/695e8ad4fccf9c34d64e568f0ee228d83d287750/research/save-identity.md) |
 | Original sampling and the later motion upgrade | `prototype/hit-detection` | [First probe](https://github.com/VyMajoris/gta-ace-medical/tree/a2fec428911be590e3756522373a00fa58a43f7c) · [Motion probe, HUD and reviewer](https://github.com/VyMajoris/gta-ace-medical/tree/bf294fce100b1bc831d30cc015d136021400e0a2) |
 | Independent limb observations | `prototype/limb-validation` | [Blind protocol](https://github.com/VyMajoris/gta-ace-medical/blob/b1a856cb8f08d57e7ce0fbc0ce701a050e3e8f53/README.md) · [Local reviewer](https://github.com/VyMajoris/gta-ace-medical/blob/b1a856cb8f08d57e7ce0fbc0ce701a050e3e8f53/Blind.html) |
+| Bleeding and HP attribution | `prototype/bleeding` | [Protocol and tests](https://github.com/VyMajoris/gta-ace-medical/blob/be884aad5ee907ab984232046b5b0552c6f61490/bleeding/README.md) |
 | Selected body map and two alternatives | `prototype/medical-screen` | [Standalone HTML](https://github.com/VyMajoris/gta-ace-medical/blob/948bf6b7f87ace08a0fd8b1e76c3236b1f46d4fb/medical-screen-prototype.html) · [Playtest guide](https://github.com/VyMajoris/gta-ace-medical/blob/948bf6b7f87ace08a0fd8b1e76c3236b1f46d4fb/PLAYTEST.md) |
 | Live body map with simulated treatment | `prototype/live-body-map` | [VISE script](https://github.com/VyMajoris/gta-ace-medical/blob/c9fdaddfa1691c690910217eafc48617dc2a8c85/ace_body_map_trial.luau) · [Anatomy texture](https://github.com/VyMajoris/gta-ace-medical/blob/c9fdaddfa1691c690910217eafc48617dc2a8c85/ace_body_regions.png) · [Trial guide](https://github.com/VyMajoris/gta-ace-medical/blob/c9fdaddfa1691c690910217eafc48617dc2a8c85/LIVE-TRIAL.md) |
 
@@ -56,6 +57,10 @@ Two E presses from Dressings reached Morphine. The first warning opened on Back.
 [The V5 live replay](https://github.com/VyMajoris/gta-ace-medical/issues/20#issuecomment-8016155716) drove menu actions on the game clock. The repeat warning showed Back, suppression and delayed medication together. Removing the tourniquet returned stock to two, released one dose and restored 1.25 HP/s. Active relief passed 32 seconds later. History and a synthetic focus handoff passed. An actual hot reload during treatment refunded once before discard. Restore the manual file after either generated build. [Repeat with the local kit or in LMB](https://github.com/VyMajoris/gta-ace-medical/blob/c9fdaddfa1691c690910217eafc48617dc2a8c85/LIVE-TRIAL.md#reproduce-the-v5-checks). Never count simulated events as physical input or a real scene change.
 
 V4 settles care after checking competing kit focus and direct cancellation. With 475 ms left and a 500 ms frame, an offline replay of V3 spent the item. V4 refunded it once and retained the bleeding cost. Simulated controller navigation, held-key release, stalls and resets passed with the bundled kit. Test host signals in LMB independently.
+
+## Bleeding controls
+
+[Two no-write controls](https://github.com/VyMajoris/gta-ace-medical/issues/17#issuecomment-8016636584) each calculated 15 + 5 + 15 HP over 36 active seconds in LMB, once overlapping the V5 menu. The patients were independent. The temporary observer was removed. The default builder excludes the setter. Use the one-point variant only with the player present on disposable progress. Do not infer successful writes, protection coverage or death behavior from a mock. The bundled prompt helper uses IS_PLAYER_CONTROL_ON for interaction validity. Do not use its name as proof of player control.
 
 ## Repeat a live observation
 
