@@ -49,7 +49,9 @@ During the retry, Windows denied replacement of the scratch JSON while V2 was fo
 
 The owner loaded the previously bound B revision and created a disposable SARC0010 v1. V2 paired J4/L2 after 6.1 seconds. Following the load and Windows recovery described above, one simulated spend left J4/L1 live. The owner set Noon. V1 reported a backward jump of 22,086 game seconds and clock doubt. V2 verified the preset on settlement, retained SARC0010 and kept J4/L1 through four autosaves.
 
-The owner overwrote the disposable slot once. V2 observed v2 and received confirmation 6.5 seconds later. The original revision key still held J4/L2 and the new key held J4/L1. The ten other manual revisions were unchanged. The observer retained the match after its own restart. Reloading v2 in the game remains untested. Another preset after a paired overwrite was tested in simulation only. An unbound successor cannot use this exception.
+The owner overwrote the disposable slot once. V2 observed v2 and received confirmation 6.5 seconds later. The original revision key still held J4/L2 and the new key held J4/L1. The ten other manual revisions were unchanged. The observer retained the match after its own restart. Another preset after a paired overwrite was tested in simulation only. An unbound successor cannot use this exception.
+
+**Overwritten revision reload passed.** One V2 spend took Lucia from one token to zero. Autosaves v699 and v700 recorded J4/L0. A fresh title read of SARC0010 v2 followed by settlement restored J4/L1 automatically. The JSON matched the exact revision read, kept v1 at J4/L2 and had no pending write. V1 flagged a backward clock jump during the load. V2 used the new title read to resolve it. This tests a same-session manual reload with simulated counts.
 
 ## What counts as evidence
 
