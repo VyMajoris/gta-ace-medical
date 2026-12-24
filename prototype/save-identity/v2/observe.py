@@ -229,6 +229,18 @@ def reconcile(db, current, now):
         db.update(pendingWrite=None, commit=None)
 
 
+def spend_test_token(db, who, count):
+    """Change the V2 working kit once. V1 may still be waiting for a choice."""
+    c = db.get("candidate") or {}
+    if (db["status"] != "matched" or not c.get("settled") or c.get("historical")
+            or db["player"] != who or db.get("pendingWrite") or db.get("commit")
+            or not db["live"] or db["live"].get(who) != count or count <= 0):
+        raise SystemExit("V2 spend refused. Check the settled player, current count and pending saves.")
+    before = db["live"]
+    db["live"] = {**before, who: count - 1}
+    note(db, f"V2 test spend {who} from {before} to {db['live']}")
+
+
 @contextmanager
 def follow_game(root):
     """Hold one wait-only handle for this LMB instance, even if its PID is later reused."""
@@ -257,8 +269,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, nargs="?", help="LMB directory containing bin and data")
     parser.add_argument("--once", action="store_true", help="scan once instead of following the running game")
-    parser.add_argument("--confirm", help="once only, adopt owner-verified V1 choice e.g. SARC0007:v1:save-B")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--confirm", help="once only, adopt owner-verified V1 choice e.g. SARC0007:v1:save-B")
+    action.add_argument("--spend-token", nargs=2, metavar=("PLAYER", "CURRENT_COUNT"),
+                        help="spend one simulated V2 token at startup, then watch")
     args = parser.parse_args()
+    if args.spend_token and (args.once or args.spend_token[0] not in ("lucia", "jason")
+                             or args.spend_token[1] not in ("1", "2", "3", "4")):
+        parser.error("--spend-token requires live mode, a player and their expected count (1-4)")
     if not args.root:
         from tkinter import filedialog
         folder = filedialog.askdirectory(title="Select the LMB folder containing bin and data")
@@ -319,6 +337,8 @@ def observe(root, args, exited):
         # The first pass can reconstruct evidence, never pair old events to today's files.
         if first:
             note(db, "Historical scan" if args.once else "Starting observer. Catching up on historical events.")
+            if args.spend_token and (db.get("pendingWrite") or db.get("commit")):
+                raise SystemExit("Pending save. Resume normal observation before a V2 test spend.")
             db["commit"] = None
             db["pendingWrite"] = None
             if db["slots"] != current:
@@ -334,6 +354,10 @@ def observe(root, args, exited):
             process(db, line, first, now)
         reconcile(db, current, now)
         db["cursor"] = next_cursor
+        if first and args.spend_token:
+            if exited():
+                return
+            spend_test_token(db, args.spend_token[0], int(args.spend_token[1]))
         if args.confirm:
             c, picked = db["candidate"], db["confirmedChoice"]
             if not c or not picked or not c["settled"] or not c["atRead"] or c["atRead"] != current.get(c["slot"]):
