@@ -200,7 +200,7 @@ local function draw()
     local pad=I.device()=="pad"
     box(0,0,1536,970,charcoal)
     box(29,39,38,12,mint) box(42,26,12,38,mint)
-    txt(88,30,"FIELD CARE   /   SIM",ink,38,447,true)
+    txt(88,30,screen.replaying and "FIELD CARE / REPLAY" or "FIELD CARE   /   SIM",ink,38,447,true)
     txt(602,34,fmt("%d HP",s.hp),ink,33,153,true)
     box(765,38,292,15,line)
     if s.hp>0 then box(765,38,292*s.hp/220,15,s.hp>50 and mint or red) end
@@ -255,14 +255,21 @@ local function draw()
     local statuses={}
     for _,m in ipairs(s.meds) do
         local label=(m.id==8 and "Morph " or "Epi ")..medLabel(m)
+        if not m.start then label..=" "..short[m.r] end
         if not table.find(statuses,label) then table.insert(statuses,label) end
     end
-    if #statuses>0 then txt(728,246,table.concat(statuses," / "),mint,26,733)
-    elseif s.tq[region] then txt(728,246,"Bleed suppressed",amber,28,730)
-    elseif s.open[region] and s.open[region]<1 then
+    local care={}
+    if s.tq[region] then table.insert(care,"Bleed suppressed") end
+    if s.open[region] and s.open[region]<1 then
         local chance=0
-        for _,c in ipairs(s.covers) do if c.r==region then chance=math.max(chance,c.risk) end end
-        txt(728,246,s.stitched[region] and "Stitched" or fmt("%.1f dressed / %d%% risk",1-s.open[region],chance),mint,26,730)
+        for _,c in ipairs(s.covers) do if c.r==region and c.amount>0 then chance=math.max(chance,c.risk) end end
+        table.insert(care,s.stitched[region] and "Stitched" or fmt("%.1f dressed / %d%% risk",1-s.open[region],chance))
+    end
+    if #care>0 then txt(728,232,table.concat(care," / "),s.tq[region] and amber or mint,24,730) end
+    if #statuses>0 then
+        local label=table.concat(statuses," / ")
+        if #label>50 then label=table.concat({statuses[1],statuses[2]}," / ").." +"..(#statuses-2) end
+        txt(728,280,label,mint,24,733)
     end
     local id=choices[tab][row]
     local why,seconds,amt=plan(id)
@@ -297,7 +304,7 @@ local function draw()
         local detail=why
         if not why then
             detail=fmt("%.1fs  ",seconds)
-            if amt then detail..=fmt("%.1f cover  %d%% risk",amt,risk[region][id])
+            if amt then detail..=fmt("%.1f cover  %.1f left  %d%% risk",amt,s.open[region]-amt,risk[region][id])
             elseif id==8 then detail..="Pain relief"
             elseif id==9 then detail..="Restore function"
             elseif id==6 then detail..="Release TQ"
@@ -341,7 +348,7 @@ local function dangerHeld()
 end
 local function handle(a)
     if not a then return true end
-    trace("key "..a.." "..I.device())
+    trace("key "..a.." "..(screen.replaying and "replay" or I.device()))
     local delta=(a=="up" or a=="left" or a=="tab_left") and -1 or 1
     if a=="back" then
         if prompt then prompt=nil trace("warning dismissed")
@@ -508,6 +515,7 @@ local function tick()
     settle()
     reportProgress()
 end
+-- Optional trial driver goes here.
 vise.on_tick(function()
     local ok,err=pcall(tick)
     if not ok and not locked then
@@ -521,4 +529,4 @@ vise.on_unload(function()
     if lastPicture then pcall(vise.gameui.picture_release,lastPicture) end
     trace("unloaded")
 end)
-vise.log("ACE20 v4 ready / "..KEY.." or "..table.concat(PAD,"+").." / simulated only")
+vise.log("ACE20 v5 ready / "..KEY.." or "..table.concat(PAD,"+").." / simulated only")

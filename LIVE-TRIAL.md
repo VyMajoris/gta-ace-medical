@@ -4,7 +4,7 @@
 
 ## Try it
 
-Use offline story mode with LMB 0.8.1, VISE 0.9.8 and game build 1.0.2.1. Copy [ace_body_regions.png](ace_body_regions.png), then [ace_body_map_trial.luau](ace_body_map_trial.luau) into the active installation’s `bin/scripts` alongside the bundled `lib` directory. Leave the other scripts and settings intact. With Luau watch on, resume briefly and look for `ACE20 v4 ready` and `tick ready` in `bin/vise.log`. Otherwise start with the files in place. To retire the trial, close the screen and move only these two files out of the scripts directory. Check for the unload message or exit LMB before removing them.
+Use offline story mode with LMB 0.8.1, VISE 0.9.8 and game build 1.0.2.1. Copy [ace_body_regions.png](ace_body_regions.png), then [ace_body_map_trial.luau](ace_body_map_trial.luau) into the active installation’s `bin/scripts` alongside the bundled `lib` directory. Leave the other scripts and settings intact. With Luau watch on, resume briefly and look for `ACE20 v5 ready` and `tick ready` in `bin/vise.log`. Otherwise start with the files in place. To retire the trial, close the screen and move only these two files out of the scripts directory. Check for the unload message or exit LMB before removing them.
 
 The first 4K trial showed gaps between rotated limb segments. Version 2 uses the six original vector paths from [the selected browser design](https://github.com/VyMajoris/gta-ace-medical/blob/948bf6b7f87ace08a0fd8b1e76c3236b1f46d4fb/medical-screen-prototype.html) as separate tinted regions in one texture. Look for `anatomy=true` on the first draw. If the texture fails to load, the screen falls back to a compact diagram. Confirm the actual image and left/right orientation with the player.
 
@@ -30,6 +30,21 @@ The local LMB profile maps M to View and Esc to Menu. This trial uses K and Back
 3. **Delay.** From the original case use F6 once. The new arm has a tourniquet. Press Q for medication and Enter for morphine. Enter again should choose Back with no cost. Open the warning again, select Confirm with Up and accept. After five active seconds check for one item left and a delayed effect. Try a repeat and back out. Q from medication, Down and Enter remove the tourniquet in seven seconds. Check the return to two tourniquets, resumed bleeding and pain relief building over the next 30 seconds.
 4. **Time.** Compare normal play with history open, an actual pause and resume, a frame stall and a competing menu separately. Note action time remaining, HP, supply changes and input release. Watch for a failed close, catch-up or a duplicate refund. Try a panel reset between cases.
 5. **Boundaries.** Compare normal mission play, loss of focus, scripted protection, cutscene, switch, death, reload and script unload separately as opportunities arise on disposable progress. Do not trigger irreversible story changes for a trial. Note whether a character change starts a fresh fixture. Record physical controller trials separately from keyboard. At 16:9 and ultrawide, check labels, orientation and clipping. Mouse clicks do not select or use an item in this version. The SDK exposes button state without a verified cursor position. Defer pointer targeting at both resolutions.
+
+## Reproduce the V5 checks
+
+V5 keeps the treatment status above the medication line and names the limb holding a delayed dose. A dressing preview shows how much would remain open. The normal script waits for manual input. A generated replay reads the same patient state and feeds menu actions directly to the screen. It cannot verify hardware, actual keyboard focus, an OS shortcut or gameplay input leakage.
+
+Run these commands from this branch in PowerShell. Substitute the local paths to a trusted VISE kit and Luau CLI. The offline check combines local modules with a temporary test host and never starts the game. It exercises simulated controller inputs, a final-frame interruption, pause, stall, history, actor changes, held keys, unload and the complete replay. It cannot prove that a native signal fires in game.
+
+```powershell
+.\trials\Test-Replay.ps1 -Kit '<bin>\scripts\lib' -Luau '<tools>\luau.exe'
+.\trials\Build-Replay.ps1
+```
+
+The builder prints a temporary script path. Keep the manual build available for restoration. In a quiet offline spot with the panel closed, use the generated script in place of the manual script with the same filename. Keep the texture installed. Do not load two copies. Avoid other kit menus during this run. The replay opens automatically, exercises both warnings, releases the queued dose, verifies active relief, scrolls history and emits a **synthetic** competing kit focus event during a dressing. Look for `replay PASS` after about 67 active seconds. A physical menu command interrupts the replay. Restore the manual script after any result, since reloading a generated file starts another trial.
+
+For the separate active-unload check, generate with `-Unload`. With Luau watch enabled, replace the generated copy with the manual build when `replay check unload pending` appears. Check for one refund, cancellation, discard, unload and a fresh manual startup. Missing the window leaves the result inconclusive. A script reload does not verify a story save reload.
 
 ## Interpreting evidence
 
