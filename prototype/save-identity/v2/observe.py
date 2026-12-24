@@ -194,8 +194,7 @@ def reconcile(db, current, now):
     if pending and now - pending["time"] > 4:
         db["pendingWrite"] = None
         note(db, "Submission expired without a unique commit")
-    # A new manual slot may land while VISE is waiting for the save menu to close.
-    # Only extend that direction and only for a first revision in a free slot.
+    # A manual revision may land while VISE waits for the save menu to close.
     seen = db.get("commit")
     if seen and now - seen["time"] > seen["window"]:
         note(db, f"Expired {seen['slot']} after {seen['window']}s without a submission")
@@ -214,7 +213,11 @@ def reconcile(db, current, now):
             note(db, "Discontinuous revision. No snapshot.")
             return
         fresh = prev is None and slot != "SARC0015" and row["version"] == "v1"
-        db["commit"] = {"slot": slot, "time": now, "window": 60 if fresh else 4,
+        # Allow a delayed signal for the direct successor of the loaded manual save.
+        loaded = (prev is not None and slot != "SARC0015" and c is not None
+                  and c["slot"] == slot and c["settled"] and not c["historical"]
+                  and c["atRead"] == prev and prev["revision"] in db["snapshots"])
+        db["commit"] = {"slot": slot, "time": now, "window": 60 if fresh or loaded else 4,
                         "row": row, "kit": db["live"].copy()}
     if db.get("commit") and db["pendingWrite"]:
         commit, signal = db["commit"], db["pendingWrite"]
