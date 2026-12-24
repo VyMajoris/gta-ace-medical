@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Which save did we load? · GTA ACE Medical</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f1;color:#192b28;font:16px/1.45 "Segoe UI",sans-serif;--ink:#075f51;--soft:#d3f2e7;--line:#d7dfd9}
+main{max-width:1100px;margin:auto;padding:32px 26px 55px}
+header{display:flex;align-items:center;gap:12px;color:var(--ink);font-size:12px;font-weight:750;letter-spacing:1.6px}
+header b{display:grid;place-content:center;border-radius:6px;background:var(--ink);color:white;font-size:23px;line-height:28px;width:29px}
+small,header span{color:#50655f;font-size:13px;letter-spacing:0;font-weight:500}
+header span{margin-left:auto}h1,h2,h3,p{margin:0}h1{font-size:clamp(29px,4.4vw,44px);letter-spacing:-1.6px;line-height:1.17;margin:20px 0 8px}h2{font-size:19px;letter-spacing:-.4px}h3{font-size:14px}
+p{color:#425b56}header+p{max-width:70ch}.grid{display:grid;grid-template-columns:1fr 1.12fr;gap:16px;margin-top:20px}
+section{background:white;border:1px solid var(--line);border-radius:15px;padding:19px 21px;min-width:0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+button{line-height:1.35;font-family:inherit;font-weight:600;font-size:14px;color:var(--ink);background:white;border:1px solid #b7cbc4;border-radius:8px;padding:9px 12px;cursor:pointer}
+button:hover{background:#e6f7f1;border-color:var(--ink)}button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:3px solid #2fa58d;outline-offset:2px}
+.primary,[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}.primary:hover,[aria-pressed=true]:hover{background:#064c41;color:white}
+#status{padding:4px 10px;border-radius:20px;font-size:13px;font-weight:650;background:var(--soft);color:var(--ink)}
+#status.lock{background:#213f39;color:white}#people{display:flex;gap:10px;margin:15px 0}
+.person{flex:1;padding:12px;background:#f2f5f2;border:1px solid transparent;border-radius:10px}
+.active{background:#e6f7f0;border-color:#88c8b2}.person strong{font-size:23px;display:block;font-variant-numeric:tabular-nums}
+.tokens{display:flex;gap:4px;margin:8px 0 3px}.tokens i{height:6px;flex:1;border-radius:2px;background:#d1ddd8}.tokens .full{background:var(--ink)}
+#note{margin-top:14px;min-height:48px;font-size:15px}#evidence{font-size:14px;padding-top:10px;border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;margin:8px 0}
+th,td{padding:8px 3px;border-bottom:1px solid var(--line)}th{font-size:12px;color:#516962;font-weight:600}td:last-child{text-align:right}
+td button{padding:5px 9px}#fallback{font-size:14px}#actions,nav,.choices{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+#guide,#play{margin-top:16px}#guide{padding-bottom:17px}#desc{font-size:15px;margin:12px 0}
+#steps{display:flex;flex-wrap:wrap;gap:7px}#steps button{padding:7px 10px;font-size:13px}#steps .done{background:var(--soft);opacity:1;border-color:transparent}
+#play button{padding:8px 10px}#play small{display:block;margin-top:9px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}main{padding:18px 12px}section{padding:15px}header{flex-wrap:wrap}header span{margin-left:0}small{font-size:12px}td,th{font-size:12px}}
+</style>
+<main>
+<header><b>+</b> GTA ACE MEDICAL <span>Throwaway prototype · In memory only</span></header>
+<h1>Which save did we load?</h1>
+<p>Can a character, a clock and a bank balance tell two saves apart? Spend pretend tokens, switch characters and reload an older save. This simulation never connects to GTA. Reloading this page clears everything.</p>
+<div class="grid">
+<section aria-live="polite">
+<div class="row"><h2>Current kit</h2><span id="status"></span></div>
+<div id="people"></div><p id="evidence"></p><p id="note"></p>
+</section>
+<section><div class="row"><h2>Saved kits</h2><small>Jason / Lucia</small></div>
+<table><thead><tr><th>Slot</th><th>Active</th><th>Clock</th><th>Bank</th><th>Tokens</th></tr></thead><tbody id="slots"></tbody></table>
+<p id="fallback"></p><div class="choices" id="choices"></div>
+</section></div>
+<section id="play"><div class="row"><h2>Free play</h2><button id="reset">Reset all</button></div>
+<div id="actions"></div><small>Save A and B are simulated external markers. Saving again replaces that slot here. The live probe keeps a history of up to 24 submissions.</small></section>
+<section id="guide"><div class="row"><h2>Guided walkthroughs</h2><button id="again">Restart walkthrough</button></div>
+<nav id="tabs" aria-label="Walkthroughs"></nav><p id="desc"></p><div id="steps"></div></section>
+</main>
+<script>
+const SaveModel=(()=>{
+ const fresh=()=>({who:0,clock:540,bank:500,kit:[4,4],slots:{},pending:false,guess:"",note:"Jason is active. Save A to capture both kits."})
+ const people=["Jason","Lucia"]
+ function identify(s){
+   const candidates=Object.keys(s.slots).filter(k=>{
+     const v=s.slots[k]
+     return v.who===s.who && Math.abs(v.clock-s.clock)<=3 && (s.bank==null||v.bank==null||v.bank===s.bank)
+   })
+   if(!candidates.length)return "No match"
+   if(candidates.length>1)return "Multiple matches"
+   const k=candidates[0]
+   return s.bank==null||s.slots[k].bank==null?"Incomplete evidence":"One candidate · "+k
+ }
+ function step(old,a){
+   const s={...old,kit:[...old.kit],slots:{...old.slots}}
+   const key=a.slice(-1)
+   if(a==="reset")return fresh()
+   if(a.startsWith("pick")){
+     if(!s.pending||!s.slots[key])return {...s,note:"No pending choice for that snapshot."}
+     s.kit=[...s.slots[key].kit];s.pending=false
+     s.note="You chose "+key+". Both token counts came from that record. The game keeps its active character."
+   }else if(a.startsWith("load")||a==="restart"){
+     const v=a==="restart"?null:s.slots[key]
+     if(!v&&a!=="restart")return {...s,note:"Save "+key+" first."}
+     if(v){s.who=v.who;s.clock=v.clock;s.bank=v.bank}
+     s.pending=true;s.guess=identify(s)
+     s.note=(v?"You loaded "+key+". ":"Restart simulated. ")+ "The probe cannot read the slot name. Pick a snapshot or leave spending paused."
+   }else if(s.pending){
+     s.note="Blocked. The kit stays unchanged until you confirm a snapshot."
+   }else{
+     s.guess=""
+     if(a.startsWith("save")){
+       s.slots[key]={who:s.who,clock:s.clock,bank:s.bank,kit:[...s.kit]}
+       s.note="Saved both kits in "+key+"."
+     }else if(a==="spend"){
+       if(s.kit[s.who]>0){s.kit[s.who]--;s.note=people[s.who]+" spent one token. Saved kits stayed unchanged."}
+       else s.note="Empty kit. No token spent."
+     }else if(a==="switch"){s.who=1-s.who;s.note=people[s.who]+" is active. Each person keeps a separate kit."}
+     else if(a==="wait"){s.clock+=10;s.note="Ten game minutes passed, outside the three-minute matching window."}
+     else if(a==="bank"){s.bank=s.bank==null?500:null;s.note="Changed visibility of the bank reading."}
+   }
+   return s
+ }
+ return {fresh,step,people}
+})()
+</script>
+<script>
+const $=id=>document.getElementById(id)
+const labels={saveA:"Save A",saveB:"Save B",spend:"Spend one",switch:"Switch character",wait:"Wait 10 min",loadA:"Load A",loadB:"Load B",restart:"Restart game",bank:"Toggle bank reading",pickA:"Choose A",pickB:"Choose B"}
+const tours=[
+ ["Rollback","Make A and B distinguishable, then restore the older kit. Check that both characters regain four tokens.","saveA spend spend wait saveB loadA pickA"],
+ ["Character switch","Spend as each character. Loading B should bring back Lucia’s kit and Jason’s earlier spend together.","spend switch spend spend saveB spend loadB pickB"],
+ ["Identical clues","Only the token counts differ. Try to spend before confirming. Choosing the newest record automatically would give the wrong kit.","saveA spend saveB loadA spend pickA"],
+ ["Restart","Spend once more after saving. A restart prompts even with a single candidate. Restore B to discard the unsaved spend.","spend saveB spend restart pickB"],
+ ["Missing reading","A missing bank reading leaves a single candidate incomplete. You can still pick the record yourself.","bank saveA spend loadA pickA"]]
+let s=SaveModel.fresh(),tab=0,index=0
+const clock=v=>[Math.floor(v/60)%24,v%60].map(n=>String(n).padStart(2,"0")).join(":")
+const bank=v=>v==null?"Unknown":"$"+v
+function button(text,click,cls=""){const b=document.createElement("button");b.textContent=text;b.onclick=click;b.className=cls;return b}
+function start(i){s=SaveModel.fresh();tab=i;index=0;render()}
+function act(k){if(index>=0&&tours[tab][2].split(" ")[index]===k)index++;else index=-1;s=SaveModel.step(s,k);render()}
+function render(){
+ const people=SaveModel.people
+ $("status").textContent=s.pending?"Spending paused":"Ready"
+ $("status").className=s.pending?"lock":""
+ $("people").innerHTML=people.map((name,i)=>`<div class="person ${s.who===i?"active":""}"><h3>${name} ${s.who===i?"· Active":""}</h3><strong>${s.kit[i]} / 4</strong><div class="tokens">${[0,1,2,3].map(j=>'<i class="'+(j<s.kit[i]?"full":"")+'"></i>').join("")}</div></div>`).join("")
+ $("evidence").textContent="Game time "+clock(s.clock)+"   ·   Bank "+bank(s.bank)+(s.pending?"   ·   Kit awaiting confirmation":"")
+ $("note").textContent=s.note
+ $("slots").innerHTML=["A","B"].map(k=>{const v=s.slots[k];return '<tr><td><b>'+k+'</b></td>'+(v?'<td>'+people[v.who]+'</td><td>'+clock(v.clock)+'</td><td>'+bank(v.bank)+'</td><td>'+'J '+v.kit[0]+' · L '+v.kit[1]+'</td>':'<td colspan="4">No snapshot yet</td>')+'</tr>'}).join("")
+ $("fallback").textContent=s.pending?s.guess+" · Which snapshot belongs to this save?":s.guess?"Last guess · "+s.guess:"A save captures both kits together."
+ $("choices").replaceChildren()
+ if(s.pending)for(const k of Object.keys(s.slots))$("choices").append(button("Choose "+k,()=>act("pick"+k)))
+ $("tabs").replaceChildren(...tours.map(([name],i)=>{const b=button(name,()=>start(i));b.setAttribute("aria-pressed",i===tab);return b}))
+ const seq=tours[tab][2].split(" ")
+ $("desc").textContent=(index===-1?"Free play · Restart to follow these steps. ":index===seq.length?"Complete · ":"")+tours[tab][1]
+ $("steps").replaceChildren(...seq.map((k,i)=>{const b=button((i<index?"✓ ":i+1+". ")+labels[k],()=>act(k),i===index?"primary":i<index?"done":"");b.disabled=i!==index;return b}))
+}
+for(const [k,text] of Object.entries(labels))if(!k.startsWith("pick"))$("actions").append(button(text,()=>act(k)))
+$("reset").onclick=()=>start(0);$("again").onclick=()=>start(tab);render()
+</script>
+</html>

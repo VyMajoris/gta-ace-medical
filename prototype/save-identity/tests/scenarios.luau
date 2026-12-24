@@ -16,7 +16,7 @@ local function tokens(j, l)
     local t = disk.state.tokens
     if t.jason ~= j or t.lucia ~= l then error("kit J" .. t.jason .. "/L" .. t.lucia, 2) end
 end
-local function save(times) key("F6", times) local s = clone(game) game.writes += 1 run(1) return s end
+local function save(times) key("F2", times) local s = clone(game) game.writes += 1 run(1) return s end
 local function load(s) game.clock, game.bank, game.who = s.clock, s.bank, s.who run(3) end
 
 local tests = {}
@@ -28,10 +28,10 @@ function tests.rollback_restores_older_kit()
     local b = save(2)
     run(20)
     load(a) expect("DOUBT clock-back") expect("guess=#1 unique")
-    key("F7") key("F8") -- choices are newest first
+    key("F7", 2) key("F3") -- choices are newest first
     expect("VERDICT match reason=clock-back picked=#1:save-A") tokens(4, 4)
     load(b) expect("DOUBT clock-forward")
-    key("F8") expect("picked=#2:save-B") tokens(2, 4)
+    key("F7") key("F3") expect("picked=#2:save-B") tokens(2, 4)
 end
 function tests.switch_keeps_separate_tokens()
     start() key("F7")
@@ -42,8 +42,8 @@ end
 function tests.restart_never_applies_silently()
     start() local a = save(1) key("F7", 3) tokens(1, 4)
     game.writes = 0 start() expect("DOUBT start")
-    key("F6") tokens(1, 4)
-    load(a) key("F8") tokens(4, 4)
+    key("F2") tokens(1, 4)
+    load(a) key("F7") key("F3") tokens(4, 4)
 end
 function tests.no_spending_in_doubt()
     start() save(1) run(20) game.clock -= 90000 run(3)
@@ -52,7 +52,7 @@ end
 function tests.same_moment_is_ambiguous()
     start() save(1) key("F7") save(2)
     start() expect("ambiguous-2")
-    key("F7") key("F8") expect("VERDICT ambiguous") tokens(4, 4)
+    key("F7", 2) key("F3") expect("VERDICT ambiguous") tokens(4, 4)
 end
 function tests.bank_splits_same_moment()
     start() local a = save(1) game.bank = 400 save(2)
@@ -60,20 +60,20 @@ function tests.bank_splits_same_moment()
 end
 function tests.new_game()
     start() save(1) key("F7", 2) game.clock = 500 run(3)
-    key("F7", 2) key("F8") expect("VERDICT none-ok reason=clock-back picked=new-game") tokens(4, 4)
+    key("F7", 3) key("F3") expect("VERDICT none-ok reason=clock-back picked=new-game") tokens(4, 4)
 end
 function tests.load_pending_signal()
     start() save(1) game.pending = true run(1) game.pending = false run(3)
-    expect("DOUBT load-pending") key("F8") expect("VERDICT match")
+    expect("DOUBT load-pending") key("F7") key("F3") expect("VERDICT match")
 end
 function tests.player_reports_undetected_load()
-    start() save(1) key("F7") key("F6", 3) key("F8")
-    expect("UNDETECTED load-A") run(3) key("F8") tokens(4, 4)
+    start() save(1) key("F7") key("F2", 3) key("F3")
+    expect("UNDETECTED load-A") run(3) key("F7") key("F3") tokens(4, 4)
 end
 function tests.save_during_doubt_is_held()
     start() local a = save(1) key("F7") run(20) load(a)
     game.writes += 1 run(1) expect("SAVE-HELD") assert(#disk.state.saves == 1)
-    key("F8") assert(#disk.state.saves == 2) assert(disk.state.saves[2].tokens.jason == 4)
+    key("F7") key("F3") assert(#disk.state.saves == 2) assert(disk.state.saves[2].tokens.jason == 4)
 end
 function tests.failed_write_spends_nothing()
     start() key("F7") game.failWrites = true key("F7") expect("WRITE-FAILED") tokens(3, 4)
@@ -81,14 +81,14 @@ function tests.failed_write_spends_nothing()
 end
 function tests.bad_state_uses_previous()
     start() key("F7", 2) disk.state = {schema = 1, tokens = "broken"}
-    start() expect("record=recovered") key("F8") tokens(3, 4)
+    start() expect("record=recovered") key("F7") key("F3") tokens(3, 4)
 end
 function tests.newer_schema_left_alone()
-    disk.state = {schema = 9, secret = true} start() key("F7") key("F8")
+    disk.state = {schema = 9, secret = true} start() key("F7") key("F3")
     expect("record=newer-schema") assert(disk.state.secret and disk.previous == nil)
 end
 function tests.no_counter_uses_manual_mark()
-    game.noCounter = true start() key("F6") key("F8") expect("MANUAL save-A") expect("SAVE #1 save-A")
+    game.noCounter = true start() key("F2") key("F3") expect("MANUAL save-A") expect("SAVE #1 save-A")
 end
 function tests.pause_is_not_a_load()
     start() game.ms += 600000 run(1) assert(not has("DOUBT"))

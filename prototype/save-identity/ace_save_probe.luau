@@ -3,6 +3,8 @@
 -- Harmless tokens in vise.storage only. Never use the vise.gameui save calls here:
 -- even reading a named payload registers it for later story saves.
 local native = vise.native
+local okDraw, draw = pcall(require, "ui_kit_draw")
+local spriteSeen, hudSeen = false, false
 local SCHEMA, START, KEEP = 1, 4, 24
 local CLOCK_SLACK = 180   -- game seconds allowed between a save and its load
 local JUMP = 120          -- unexplained game-clock change that casts doubt on identity
@@ -112,10 +114,14 @@ local function identify(now)
             table.insert(found, s)
         end
     end
-    if #found == 1 then return found[1], "unique" end
+    if #found == 1 then
+        if now.bank == nil or found[1].bank == nil then return nil, "incomplete" end
+        return found[1], "unique"
+    end
     return nil, if #found == 0 then "none" else "ambiguous-" .. #found
 end
 
+local function bankStatus(v) return if v == nil then "unavailable" else "available" end
 local function snapshot(now, label)
     return {label = label, who = now.who, clock = now.clock, bank = now.bank}
 end
@@ -145,7 +151,7 @@ local function saveSeen(now, howMany)
     local saves, seq = addSaves({s}, record.tokens)
     if commit(changed(nil, saves, seq)) then
         log("SAVE", string.format("#%d %s %s clock=%d bank=%s kit=%s", seq, label, s.who,
-            s.clock, show(s.bank), kit(record.tokens)))
+            s.clock, bankStatus(s.bank), kit(record.tokens)))
         notice = "Recorded save #" .. seq .. " " .. label .. " with " .. kit(record.tokens)
     end
 end
@@ -153,12 +159,12 @@ end
 local function offer(now)
     settled = true
     guess, guessWhy = identify(now)
-    choices, choice = {}, 1
+    choices, choice = {}, 0
     for i = #record.saves, 1, -1 do table.insert(choices, record.saves[i]) end
     table.insert(choices, "keep")
     table.insert(choices, "new-game")
     log("SETTLED", string.format("%s clock=%d bank=%s guess=%s %s", now.who, now.clock,
-        show(now.bank), if guess then "#" .. guess.id else "-", guessWhy))
+        bankStatus(now.bank), if guess then "#" .. guess.id else "-", guessWhy))
 end
 
 local function describe(c)
@@ -171,6 +177,7 @@ local function same(a, b) return a.jason == b.jason and a.lucia == b.lucia end
 
 local function confirm(now)
     local c = choices[choice]
+    if not c then notice = "Choose a record with F7 first." return end
     local tokens = if c == "keep" then record.tokens
         elseif c == "new-game" then {jason = START, lucia = START} else c.tokens
     local saves, seq = addSaves(pending, tokens)
@@ -182,13 +189,13 @@ local function confirm(now)
     if guess then
         verdict = if guess == c then "match" elseif same(guess.tokens, tokens) then "same-kit" else "WRONG"
     else
-        verdict = if guessWhy ~= "none" then "ambiguous" elseif real then "missed" else "none-ok"
+        verdict = if guessWhy == "incomplete" then "incomplete" elseif guessWhy ~= "none" then "ambiguous" elseif real then "missed" else "none-ok"
     end
     log("VERDICT", string.format("%s reason=%s picked=%s guess=%s %s dclock=%s dbank=%s kit=%s held=%d",
         verdict, reason, if real then "#" .. c.id .. ":" .. c.label else c,
         if guess then "#" .. guess.id else "-", guessWhy,
         if real then tostring(now.clock - c.clock) else "-",
-        if real and now.bank and c.bank then tostring(now.bank - c.bank) else "-",
+        if real and now.bank and c.bank then (if now.bank == c.bank then "same" else "changed") else "-",
         kit(tokens), held))
     notice = "Automatic guess: " .. verdict .. (if guess then " (#" .. guess.id .. ")" else " (" .. guessWhy .. ")")
     mode, step = "trusted", 1
@@ -207,7 +214,7 @@ local function spend(now)
 end
 
 local function hud(now)
-    local help = "F6 step   F7 spend   F8 mark   F9 hide"
+    local help = "F2 step   F7 spend   F3 mark   F4 hide"
     local out = {"ACE SAVE   " .. string.upper(mode) .. "   step: " .. steps[step]}
     if mode == "blocked" then
         table.insert(out, "Stored record is " .. reason .. ". Left untouched.")
@@ -218,8 +225,8 @@ local function hud(now)
     if mode == "doubt" then
         table.insert(out, "Which save is this? Spending is off. (" .. reason .. ")")
         if settled then
-            table.insert(out, choice .. "/" .. #choices .. "  " .. describe(choices[choice]))
-            help = "F7 next choice   F8 confirm   F6 step   F9 hide"
+            table.insert(out, if choice == 0 then "F7 to choose. F3 cannot confirm yet." else choice .. "/" .. #choices .. "  " .. describe(choices[choice]))
+            help = "F7 next choice   F3 confirm   F2 step   F4 hide"
         else
             table.insert(out, "Waiting for the game to settle")
         end
@@ -239,16 +246,17 @@ local function sample(ms)
     local hash = read("PLAYER::_GET_PLAYER_CHARACTER_HASH", "i32->u32", 0)
     local clock = read("CLOCK::_GET_SECONDS_SINCE_BASE_YEAR", "->i32")
     if not hash or not clock then return nil, "read-error" end
+    if not people[hash] then return nil, "unknown-player" end
     local bank = read("VISE::_GET_BANK_BALANCE", "u32->i64", 0)
-    if bank and bank < 0 then bank = nil end
+    if type(bank) ~= "number" or bank < 0 then bank = nil end
     return {ms = ms, ped = ped, clock = clock, bank = bank,
         who = people[hash] or string.format("other-%08X", hash)}, nil
 end
 
 local lastGap
-vise.on_tick(function()
+local function update()
     local ms = vise.perf.now_ms()
-    if vise.input.just_pressed("F9") then visible = not visible end
+    if vise.input.just_pressed("F4") then visible = not visible end
     if mode == "boot" then
         local result = loadRecord()
         log("START", "schema=" .. SCHEMA .. " record=" .. result)
@@ -269,11 +277,15 @@ vise.on_tick(function()
         lastGap = gap
     end
     if not now then
+        if mode == "doubt" then settled = false end
         stableSince = nil
         hud(nil)
         return
     end
 
+    if mode == "doubt" and last.clock and (last.who ~= now.who or last.ped ~= now.ped or last.bank ~= now.bank) then
+        settled, stableSince = false, nil
+    end
     if last.clock then
         local game, real = now.clock - last.clock, math.min(ms - last.ms, 5000)
         if game < -5 or game > JUMP + real * 0.06 then
@@ -282,7 +294,7 @@ vise.on_tick(function()
         end
         if now.who ~= last.who then log("SWITCH", last.who .. ">" .. now.who) end
         if now.ped ~= last.ped then log("PED-CHANGE", now.who .. " clock=" .. now.clock) end
-        if now.bank ~= last.bank then log("BANK", show(last.bank) .. ">" .. show(now.bank)) end
+        if now.bank ~= last.bank then log("BANK", "changed") end
     end
     last = now
     if mode == "blocked" then hud(now) return end
@@ -301,12 +313,12 @@ vise.on_tick(function()
         if waited >= SETTLE_MS and (now.bank or waited >= BANK_WAIT_MS) then offer(now) end
     end
 
-    if vise.input.just_pressed("F6") then step = step % #steps + 1 end
+    if vise.input.just_pressed("F2") then step = step % #steps + 1 end
     if vise.input.just_pressed("F7") then
         if mode == "trusted" then spend(now)
-        elseif settled then choice = choice % #choices + 1 end
+        elseif settled then choice = choice % #choices + 1 notice = "" end
     end
-    if vise.input.just_pressed("F8") then
+    if vise.input.just_pressed("F3") then
         local wanted = steps[step]
         if mode == "doubt" then
             if settled then confirm(now) end
@@ -323,14 +335,41 @@ vise.on_tick(function()
         end
     end
     hud(now)
+end
+
+-- The local LMB renderer can skip on_hud. Use the same sprite path as the hit probe.
+local function sprites()
+    draw.begin_frame()
+    if draw.backend() == "game" then
+        local x = math.max(14, draw.width() - 630)
+        draw.rect(x, 130, 604, 24 + 27 * #lines, {12,24,31,.95})
+        for i, line in ipairs(lines) do
+            draw.text(line, x + 14, 142 + 27 * (i-1), {
+                size=19, face=if i == 1 then "bold" else "plain",
+                color=if i==1 or i==#lines then {100,231,200,1} else {244,247,249,1},
+                max_width=576, capline=true
+            })
+        end
+        if not spriteSeen and draw.count() > 1 then spriteSeen=true log("DISPLAY","sprites") end
+    end
+    draw.end_frame()
+end
+
+vise.on_tick(function()
+    update()
+    if visible and not hudSeen and okDraw then
+        local ok = pcall(sprites)
+        if not ok then okDraw=false log("DISPLAY", "sprite error") end
+    end
 end)
 
 vise.on_unload(function(why) log("STOP", why) end)
 
 vise.ui.on_hud(function()
-    if not visible then return end
-    vise.ui.draw_rect(24, 54, 560, 14 + 20 * #lines, 0.025, 0.045, 0.065, 0.87, 6)
+    if not visible or spriteSeen then return end
+    if not hudSeen then hudSeen = true log("DISPLAY","hud") end
+    vise.ui.draw_rect(520, 54, 560, 14 + 20 * #lines, 0.025, 0.045, 0.065, 0.87, 6)
     for i, line in ipairs(lines) do
-        vise.ui.draw_text(37, 42 + 20 * i, line, if i == 1 then 0.35 else 0.93, 0.95, 0.9, 1)
+        vise.ui.draw_text(533, 42 + 20 * i, line, if i == 1 then 0.35 else 0.93, 0.95, 0.9, 1)
     end
 end)
