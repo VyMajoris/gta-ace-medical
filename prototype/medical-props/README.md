@@ -16,6 +16,8 @@ python build.py --vise VISE_SOURCE --donor DONOR_FOLDER --out OUT
 
 ## The arm test
 
+The [animation test](../medical-animations/README.md) now puts this model on by hand and replaces this script. Do not run both.
+
 `ace_tourniquet_test.luau` goes in VISE's `scripts` folder, and the arm's `.zdr` and `.ztyp` in `mods/stream/addon`. Restart the game, stand still on foot and press **F11**. F11 again removes it. It writes nothing to health, inventory or saves. Its lines in `vise.log` start with `ACETQ`. While the tourniquet is on, they give its distance and angle from the arm once a second.
 
 VISE's `body_prop` library is written for things worn on the chest. The test keeps its attachment and cleanup, but takes the place from the shoulder and elbow bones instead. `ALONG`, `OUT` and `AHEAD` move it, and saving the file reloads it.

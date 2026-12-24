@@ -6,13 +6,15 @@ Throwaway prototype. Can the character visibly treat themselves with our own mov
 - `rig.py` reads the bones from a skeleton you extract yourself.
 - `check.py` measures reach, wrist bend, speed and distance from the body on the male and female skeletons, and draws the movement.
 - `verify_clip.py` reads the finished clip back and compares it with the plan.
-- `ace_animation_test.luau` plays it in the game.
+- `carry.py` works out where the tourniquet model sits in the right hand and on the left arm, for the male and female bodies.
+- `ace_animation_test.luau` plays it in the game, with the model from the [model prototype](../medical-props/README.md).
 
 ```sh
 openrage --game GAME extract GAME/packs.rpf/packs/base/models/metaped_fragments.rpf/ambient_malebody.#ft -o SKELETON
 python tourniquet_left_arm.py --skeleton SKELETON/ambient_malebody.#ft --out OUT/tourniquet.vanim.json
 python -I VISE_SOURCE/scripts/stream-anim/zcd_write.py --spec OUT/tourniquet.vanim.json --out OUT
 python verify_clip.py --vise VISE_SOURCE --skeleton SKELETON/ambient_malebody.#ft OUT/addon/ace_medical_tourniquet.zcd
+python carry.py --skeleton SKELETON/ambient_malebody.#ft SKELETON/ambient_femalebody.#ft
 python check.py --skeleton SKELETON/ambient_malebody.#ft --sheet OUT/sheet.png --gif OUT/movement.gif
 ```
 
@@ -22,10 +24,20 @@ python check.py --skeleton SKELETON/ambient_malebody.#ft --sheet OUT/sheet.png -
 
 Put the `.zcd` in `mods/stream/addon` and the script in VISE's `scripts` folder. A new `.zcd` needs a game restart. A changed script reloads by itself. Start on foot with no weapon out, then try walking during each clip.
 
-- **F3** plays or stops our tourniquet.
+- **F3** applies our tourniquet. F3 again stops it. Stopping before 5.7 seconds removes the tourniquet; after that it stays on. With one on, F3 takes it off.
 - **F1** plays four of the game's own clips in turn: injection, med kit from a pocket, opening a med kit, and a med kit in a fight.
 
 Lines in `vise.log` start with `ACEAN`. During ours, each step logs how far the right knuckles are from the middle of the left upper arm. The first game test gave 9.8 to 10.2 cm from the pull to the end, in four runs. The plan predicted 11 to 13 on the male skeleton. Each clip also logs how far the player moved, and how much of that was backwards.
+
+## The tourniquet in the hand
+
+The model leaves the pocket in the right hand at 0.45 seconds, slides over the left hand and up the arm, and moves to the arm bone at 2.6 seconds. It stays on when the clip ends. One fixed grip is enough: the palm's path already carries the loop along the arm.
+
+The clip was built on the male skeleton, so each body has its own grip. With a shared one, the loop would sit 5.7 cm off on the female body. The script tells them apart by the index of the left upper-arm bone: 115 on the female skeleton, 117 on the male. Index 115 and the direction of that bone match a place the first arm test measured in the game.
+
+`body_prop` makes, pins and deletes the object. The object stays hidden until it leaves the pocket. The stick faces the hand that turns it, but does not turn itself. Take `ace_tourniquet_test.luau` out of the `scripts` folder first, since both scripts would claim the same object.
+
+This passes a simulated game that uses the real library and the clip's real bone positions on both bodies. The owner then played it twice in the game on the female body while walking, and could see the tourniquet being put on. Both runs finished, over 21.6 m with none of it backwards. The loop was 1.3 and 3.0 cm from the arm's middle line at 1.6 seconds, and 0.0 cm when the hand let go. Afterwards it read 1.3 to 4.9 cm off while walking. The 0.0 comes from the tick that pins it, so the rest is probably one frame of delay in the reading.
 
 ## What the game already has
 
@@ -47,4 +59,4 @@ The causes come from the clip file, the skeleton and the filter's bone list. The
 
 ## Still to check in the game
 
-The rebuilt `.zcd`. Running and sharp turns during each clip. Both protagonists. Crouching and a drawn weapon. Stiffness, especially fingers. The arm model does not yet appear partway through; F11 in the [model prototype](../medical-props/README.md) shows it separately.
+The rebuilt `.zcd`. Running and sharp turns during each clip. Both protagonists. Crouching and a drawn weapon. Stiffness, especially fingers. The tourniquet: the male body's grip, and that it leaves on every kind of stop. So far only taking off a finished one has been tried.
