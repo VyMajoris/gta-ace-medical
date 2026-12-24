@@ -3,6 +3,7 @@
 Throwaway prototype. Can our own item models be loaded and worn in the game? It starts with one tourniquet in three sizes: **packed** for the hand, **arm** and **leg** for a treated limb. **The arm model has loaded in the game and stayed on the left arm. The packed and leg models have not been tried.**
 
 - `tourniquet.py` holds the measurements and writes the OBJ files. The shape is original, based on how windlass tourniquets work.
+- `bandage.py` does the same for a bandage: a **roll** for the hand and three **wraps** that sit side by side on the forearm. None has been tried in the game.
 - `preview.py` draws them. Its colors only approximate the game's.
 - `build.py` converts them with [VISE 0.9.8's stream-prop](https://github.com/letilav0/VISE/blob/v0.9.8/docs/custom-props.md) and replaces the small bounds it copies from the donor.
 
@@ -10,6 +11,7 @@ Throwaway prototype. Can our own item models be loaded and worn in the game? It 
 python tourniquet.py OUT/obj
 python preview.py OUT/preview.png OUT/obj/tourniquet_packed.obj OUT/obj/tourniquet_arm.obj OUT/obj/tourniquet_leg.obj
 python build.py --vise VISE_SOURCE --donor DONOR_FOLDER --out OUT
+python build.py --item bandage --vise VISE_SOURCE --donor DONOR_FOLDER --out OUT
 ```
 
 `DONOR_FOLDER` holds the two files that guide extracts with OpenRAGE 0.9.0 from your own game. **Never commit the donor, `.zdr` or `.ztyp` files.** They contain game data. The preview needs numpy and Pillow.

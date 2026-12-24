@@ -1,31 +1,37 @@
-"""Convert the tourniquets with VISE 0.9.8's stream-prop. Writes to OUT only, never to the game.
+"""Convert the tourniquets or the bandage with VISE 0.9.8's stream-prop. Writes to OUT only, never to the game.
 
-python build.py --vise VISE_SOURCE --donor DONOR_FOLDER --out OUT
+python build.py --vise VISE_SOURCE --donor DONOR_FOLDER --out OUT [--item bandage]
 
 The converter copies the donor's small bounds into the archetype, so a larger model could be
 culled while still in view. This rewrites those bounds from our mesh and checks the result.
 """
 import argparse, math, os, struct, subprocess, sys
-import tourniquet
+import bandage, tourniquet
 
 ap = argparse.ArgumentParser()
 for x in ('vise', 'donor', 'out'): ap.add_argument('--' + x, required=True)
+ap.add_argument('--item', choices=('tourniquet', 'bandage'), default='tourniquet')
 a = ap.parse_args()
 tool = os.path.join(a.vise, 'scripts', 'stream-prop')
 sys.path.insert(0, tool)
 import map_types, mesh, rsc8, stream_prop, zdr
 from rhash import joaat
 
-COLOURS = ['strap=0,3', 'hard=4,1', 'grip=1,4', 'label=2,4']  # charcoal, near black, amber, white
+ITEMS = {  # charcoal, near black, amber, white / near white, light grey, white
+    'tourniquet': (tourniquet, tourniquet.VARIANTS, dict(strap='0,3', hard='4,1', grip='1,4', label='2,4')),
+    'bandage': (bandage, bandage.NAMES, dict(cloth='0,1', edge='0,0', tape='2,4')),
+}
+shape, names, colours = ITEMS[a.item]
 src = os.path.join(a.out, 'obj')
-tourniquet.write(src)
+shape.write(src)
 donor = os.path.join(a.donor, 'Prop_Am_Camera_Action_01a.#dr')
 typ = os.path.join(a.donor, 'am_electronics.#typ')
-for v in tourniquet.VARIANTS:
-    name = 'ace_tourniquet_' + v
-    near, far = (os.path.join(src, f'tourniquet_{v}{x}.obj') for x in ('', '_far'))
+for v in names:
+    name = f'ace_{a.item}_{v}'
+    near, far = (os.path.join(src, f'{a.item}_{v}{x}.obj') for x in ('', '_far'))
+    used = {l.split()[1] for p in (near, far) for l in open(p) if l.startswith('usemtl')}
     subprocess.run([sys.executable, '-I', os.path.join(tool, 'stream_prop.py'), '--obj', near, '--lod-obj', far,
-                    '--name', name, '--out', a.out, '--donor-dr', donor, '--donor-typ', typ, '--palette', *COLOURS], check=True, stdout=subprocess.DEVNULL)
+                    '--name', name, '--out', a.out, '--donor-dr', donor, '--donor-typ', typ, '--palette', *(f'{m}={c}' for m, c in colours.items() if m in used)], check=True, stdout=subprocess.DEVNULL)
     m = mesh.read_obj(near)
     lo, hi = m.bounds()
     mid = [(x + y) / 2 for x, y in zip(lo, hi)]

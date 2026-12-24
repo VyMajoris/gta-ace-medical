@@ -1,7 +1,7 @@
 """Shaded picture of OBJ files: python preview.py OUT.png a.obj b.obj ... Colours approximate the game's chart."""
 import sys, numpy as np
 from PIL import Image
-COL = dict(strap=(62, 66, 70), hard=(24, 25, 28), grip=(232, 150, 40), label=(238, 238, 234))
+COL = dict(strap=(62, 66, 70), hard=(24, 25, 28), grip=(232, 150, 40), label=(238, 238, 234), cloth=(226, 224, 214), edge=(176, 176, 172), tape=(246, 246, 246))
 def load(path):
     v, n, tri, mat, cur = [], [], [], [], None
     for l in open(path):

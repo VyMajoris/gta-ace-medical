@@ -139,10 +139,13 @@ def build(rig):
 
 
 # 'native' stops VISE's writer adding a root track, which turns a walking player around.
-def spec(frames):
-    return {'dict': DICT, 'fps': FPS, 'clips': [{'name': CLIP, 'root_space': 'native', 'frames': len(frames), 'tracks': [
+def clip_spec(name, clip, frames):
+    return {'dict': name, 'fps': FPS, 'clips': [{'name': clip, 'root_space': 'native', 'frames': len(frames), 'tracks': [
         {'bone': b, 'kind': 'boneRotation', 'keyframes': [[round(v, 6) for v in f[0][b]] for f in frames]}
         for b in frames[0][0]]}]}
+
+
+def spec(frames): return clip_spec(DICT, CLIP, frames)
 
 
 if __name__ == '__main__':

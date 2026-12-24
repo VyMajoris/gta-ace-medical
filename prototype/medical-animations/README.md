@@ -1,8 +1,9 @@
 # Medical animations
 
-Throwaway prototype. Can the character visibly treat themselves with our own movements? It starts with one: a **seven-second left-arm tourniquet**. **It plays in the game while the player walks, facing forward, and the hand meets the arm.**
+Throwaway prototype. Can the character visibly treat themselves with our own movements? There are two: a **seven-second left-arm tourniquet** and a **twelve-second left-forearm bandage**. **The tourniquet plays in the game while the player walks, facing forward, and the hand meets the arm. The bandage has not been tried in the game.**
 
 - `tourniquet_left_arm.py` holds the movement. The right palm follows a path given relative to the left arm, and both arms are solved from the real bone lengths. The movement is original.
+- `bandage_left_forearm.py` holds the bandage movement, `search_bandage.py` found its arm position and path, and `carry_bandage.py` works out where its models sit.
 - `rig.py` reads the bones from a skeleton you extract yourself.
 - `check.py` measures reach, wrist bend, speed and distance from the body on the male and female skeletons, and draws the movement.
 - `verify_clip.py` reads the finished clip back and compares it with the plan.
@@ -15,6 +16,9 @@ python tourniquet_left_arm.py --skeleton SKELETON/ambient_malebody.#ft --out OUT
 python -I VISE_SOURCE/scripts/stream-anim/zcd_write.py --spec OUT/tourniquet.vanim.json --out OUT
 python verify_clip.py --vise VISE_SOURCE --skeleton SKELETON/ambient_malebody.#ft OUT/addon/ace_medical_tourniquet.zcd
 python carry.py --skeleton SKELETON/ambient_malebody.#ft SKELETON/ambient_femalebody.#ft
+python bandage_left_forearm.py --body f --skeleton SKELETON/ambient_femalebody.#ft --out OUT/bandage_f.vanim.json
+python check.py --movement bandage_left_forearm --skeleton SKELETON/ambient_femalebody.#ft --sheet OUT/bandage.png
+python carry_bandage.py --skeleton SKELETON/ambient_malebody.#ft SKELETON/ambient_femalebody.#ft
 python check.py --skeleton SKELETON/ambient_malebody.#ft --sheet OUT/sheet.png --gif OUT/movement.gif
 ```
 
@@ -25,9 +29,10 @@ python check.py --skeleton SKELETON/ambient_malebody.#ft --sheet OUT/sheet.png -
 Put the `.zcd` in `mods/stream/addon` and the script in VISE's `scripts` folder. A new `.zcd` needs a game restart. A changed script reloads by itself. Start on foot with no weapon out, then try walking during each clip.
 
 - **F3** applies our tourniquet. F3 again stops it. Stopping before 5.7 seconds removes the tourniquet; after that it stays on. With one on, F3 takes it off.
+- **F11** wraps our bandage. It works the same way, and stays on after 9.9 seconds. Both items can be worn at once, but starting one stops the other part way.
 - **F1** plays four of the game's own clips in turn: injection, med kit from a pocket, opening a med kit, and a med kit in a fight.
 
-Lines in `vise.log` start with `ACEAN`. During ours, each step logs how far the right knuckles are from the middle of the left upper arm. The first game test gave 9.8 to 10.2 cm from the pull to the end, in four runs. The plan predicted 11 to 13 on the male skeleton. Each clip also logs how far the player moved, and how much of that was backwards.
+Lines in `vise.log` start with `ACEAN`. Shortly after each step, ours logs how far each visible model is from the middle of the left arm. An earlier version logged the right knuckles instead. The first game test gave 9.8 to 10.2 cm from the pull to the end, in four runs. The plan predicted 11 to 13 on the male skeleton. Each clip also logs how far the player moved, and how much of that was backwards.
 
 ## The tourniquet in the hand
 
@@ -38,6 +43,17 @@ The clip was built on the male skeleton, so each body has its own grip. With a s
 `body_prop` makes, pins and deletes the object. The object stays hidden until it leaves the pocket. The stick faces the hand that turns it, but does not turn itself. Take `ace_tourniquet_test.luau` out of the `scripts` folder first, since both scripts would claim the same object.
 
 This passes a simulated game that uses the real library and the clip's real bone positions on both bodies. The owner then played it twice in the game on the female body while walking, and could see the tourniquet being put on. Both runs finished, over 21.6 m with none of it backwards. The loop was 1.3 and 3.0 cm from the arm's middle line at 1.6 seconds, and 0.0 cm when the hand let go. Afterwards it read 1.3 to 4.9 cm off while walking. The 0.0 comes from the tick that pins it, so the rest is probably one frame of delay in the reading.
+
+## The bandage
+
+One hand cannot carry a roll all the way round its own other forearm, because the two forearms would have to pass through each other. A search over arm positions found only solutions that crossed. So the hand works as people do: over the top to the hidden side, leave the roll there, come back empty, reach underneath and bring the roll round. It lays three turns from the wrist towards the elbow, tucks the end in and presses it down.
+
+- **Each body has its own clip.** Playing the male clip on the female body would wind the roll about 7 cm from the bandage.
+- **The roll changes hands by changing bones.** It is pinned to the right hand while carried, and to the left forearm while it waits. The hand returns to within 0.1 cm of it.
+- **The bandage grows in three parts**, one for each turn. The roll disappears as the end is tucked in.
+- **In the measurements** nothing is out of reach, the wrists bend at most 46 degrees and the forearms stay at least 8.8 cm apart, middle to middle. The roll passes about 3 cm above the cloth, so it does not touch it.
+
+Both items pass a simulated game on both bodies with the real library and the clips' real bone positions, including every kind of stop. The bandage needs a game restart, because its models and clips are new files.
 
 ## What the game already has
 
@@ -59,4 +75,4 @@ The causes come from the clip file, the skeleton and the filter's bone list. The
 
 ## Still to check in the game
 
-The rebuilt `.zcd`. Running and sharp turns during each clip. Both protagonists. Crouching and a drawn weapon. Stiffness, especially fingers. The tourniquet: the male body's grip, and that it leaves on every kind of stop. So far only taking off a finished one has been tried.
+The whole bandage: size over sleeves and bare arms, whether the over-and-under movement reads well, and whether the parts appear at the right moments. The rebuilt tourniquet `.zcd`. Running and sharp turns during each clip. Both protagonists. Crouching and a drawn weapon. Stiffness, especially fingers. The tourniquet: the male body's grip, and that it leaves on every kind of stop. So far only taking off a finished one has been tried.

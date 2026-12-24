@@ -2,10 +2,11 @@
 import argparse, math
 from PIL import Image, ImageDraw
 from rig import *
-import tourniquet_left_arm as T
+import importlib, tourniquet_left_arm
 
 ap = argparse.ArgumentParser(); ap.add_argument('--skeleton', required=True); ap.add_argument('--second'); ap.add_argument('--sheet'); ap.add_argument('--gif')
-a = ap.parse_args()
+ap.add_argument('--movement', default='tourniquet_left_arm')
+a = ap.parse_args(); T = importlib.import_module(a.movement); WRAP = a.movement.startswith('bandage')
 rig = Rig(a.skeleton); frames = T.build(rig)
 AB = [(s, b) for s in 'lr' for b in ('upperarm', 'forearm', 'hand')]
 
@@ -16,16 +17,22 @@ def seg(p, a, b):
 
 
 def measure(rig, frames, label):
-    L, R = T.Arm(rig, 'l'), T.Arm(rig, 'r'); worst = {}
+    L, R = tourniquet_left_arm.Arm(rig, 'l'), tourniquet_left_arm.Arm(rig, 'r'); worst = {}
     def note(k, v, t, big=True):
         if k not in worst or (v > worst[k][0]) == big: worst[k] = (v, t)
     prev = None
     for i, (turns, m) in enumerate(frames):
         t = i/T.FPS; P, Q = rig.pose(turns); p = lambda n: P[rig.id(n)]
         pr = palm(P, Q, R); up = (p('skel_l_upperarm'), p('skel_l_forearm'))
-        site = add(up[0], sub(up[1], up[0]), T.SITE)
-        if 3.8 <= t <= 6.0: note('palm to tourniquet, cm, furthest', length(sub(pr, site))*100, t)
-        if 1.3 <= t <= 6.0: note('palm to left arm, cm, closest', 100*min(seg(pr, *up), seg(pr, up[1], p('skel_l_hand'))), t, False)
+        if WRAP:
+            hand = [P[i] for n, i in ((n, rig.id(n)) for n in turns) if n.startswith(('skel_r_hand', 'skel_r_finger'))]
+            if 1.5 <= t <= 11:
+                note('right hand bones to left forearm, cm, closest', 100*min(seg(q, up[1], p('skel_l_hand')) for q in hand), t, False)
+                note('right hand bones to trunk centre, cm, closest', 100*min(math.hypot(q[0]/1.35, q[1]-0.03) for q in hand), t, False)
+                note('right forearm to left forearm, cm, closest', 100*min(seg(add(p('skel_r_forearm'), sub(p('skel_r_hand'), p('skel_r_forearm')), k/12), up[1], p('skel_l_hand')) for k in range(13)), t, False)
+        else: site = add(up[0], sub(up[1], up[0]), T.SITE)
+        if not WRAP and 3.8 <= t <= 6.0: note('palm to tourniquet, cm, furthest', length(sub(pr, site))*100, t)
+        if 1.3 <= t <= 6.0 and not WRAP: note('palm to left arm, cm, closest', 100*min(seg(pr, *up), seg(pr, up[1], p('skel_l_hand'))), t, False)
         for s in 'lr':
             e, w, h = p(f'skel_{s}_forearm'), p(f'skel_{s}_hand'), palm(P, Q, L if s == 'l' else R)
             for k in range(13):
@@ -40,8 +47,8 @@ def measure(rig, frames, label):
     for k, (v, t) in worst.items(): print(f'  {k}: {v:.1f} at {t:.1f} s')
 
 
-measure(rig, frames, 'male')
-if a.second: measure(Rig(a.second), frames, 'female, same clip')
+measure(rig, frames, 'first skeleton')
+if a.second: measure(Rig(a.second), frames, 'second skeleton, same clip')
 
 BODY = [('skel_pelvis', 'skel_spine3', 15), ('skel_spine3', 'skel_spine6', 15), ('skel_neck0', 'skel_head', 6)]
 def draw(turns, m, W=230, H=300, title=''):
@@ -60,7 +67,7 @@ def draw(turns, m, W=230, H=300, title=''):
             for f in range(5):
                 pts = [b[2]]+[P[rig.id(f'skel_{s}_finger{f}{j}')] for j in range(3 if f == 0 else 4)]
                 for x, y in zip(pts, pts[1:]): cap(x, y, 1.8, k)
-        cap(add(m['site'], m['axis'], -.02), add(m['site'], m['axis'], .02), 11.5, '#30343a')
+        cap(add(m['site'], m['axis'], -.04 if WRAP else -.02), add(m['site'], m['axis'], .04 if WRAP else .02), 11.5, '#e9e6dc' if WRAP else '#30343a')
         for _, p, q, w, c in sorted(items, key=lambda i: i[0]):
             x, y = pt(p), pt(q); d.line([x, y], fill=c, width=max(1, int(w)))
             for z in (x, y): d.ellipse([z[0]-w/2, z[1]-w/2, z[0]+w/2, z[1]+w/2], fill=c)
@@ -69,7 +76,7 @@ def draw(turns, m, W=230, H=300, title=''):
 
 name = lambda t: [n for s, n in T.STEPS if s <= t+1e-6][-1]
 if a.sheet:
-    ts = [0.45, 1.25, 1.8, 2.6, 3.3, 4.3, 5.8, 6.6]
+    ts = [0.45, 1.6, 2.9, 3.4, 3.85, 4.5, 9.9, 10.6] if WRAP else [0.45, 1.25, 1.8, 2.6, 3.3, 4.3, 5.8, 6.6]
     out = Image.new('RGB', (460*2, 300*4))
     for i, t in enumerate(ts): out.paste(draw(*frames[round(t*T.FPS)], title=f'{t:.1f} s  {name(t)}'), (460*(i % 2), 300*(i//2)))
     out.save(a.sheet)
