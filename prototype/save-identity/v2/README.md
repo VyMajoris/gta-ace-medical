@@ -37,6 +37,12 @@ python .\observe.py "D:\Example\LarpMoreBetter-0.8.1" --spend-token lucia 2
 
 This spends one token from the V2 working kit at startup and resumes observation. The original snapshot stays intact. A mismatch, pending save, unverified load or empty kit prevents the spend. This is a diagnostic action. Omit the flag on ordinary launches. Verify the working count dropped to one in the JSON before loading the intended manual save. Check for the exact slot and revision and a transition back to two after the live marker. No V1 confirmation is needed.
 
+## VISE menu time changes
+
+A live, settled match can survive a VISE menu time preset. V2 checks for the logged preset with a valid 24-hour time, a signed jump sampled within one second, and the corresponding clock doubt within 1.5 seconds of the preset. V1 can report lost submissions between the jump and doubt. V2 suspends pairing until the same protagonist settles within eight seconds of the preset and within the first 180 game seconds from the requested time. These are provisional limits. A successful match keeps the working counts, including any spend since the last load. The clock alone cannot select a save.
+
+A competing read, save event, gap, changed directory index or restart breaks that sequence. Historical events cannot clear a hold. For a fresh trial, load a known manual revision and check the live match. Save into a disposable empty slot, verify its new snapshot, then spend once and use a VISE time preset far from the current time. Check for `VISE time change verified` before overwriting only that disposable slot. Compare both revision keys and kit counts. Run `python -B -m unittest -v test_clock` in this folder for synthetic checks.
+
 ## What counts as evidence
 
 - One provider per scratch database. Only [committed LMB version directories](https://github.com/larp-more-better/larp-more-better/blob/v0.8.1/crates/larp-hle/src/modules/xgamesave.rs#L1-L18) count. Directory identities use volume, file ID and creation time, plus version name and modification time for revisions. Moving an intact directory to another supported slot on the same volume can retain identity. Copies, transfers across volumes and arbitrary folder names fall outside this guarantee. In-place edits can escape detection.

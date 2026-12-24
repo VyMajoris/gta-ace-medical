@@ -173,6 +173,62 @@ def process(db, line, historical, now):
         db["pendingWrite"] = {"kit": db["live"].copy(), "time": now}
 
 
+MENU_TIME = re.compile(r"\[INFO\] \[vise-menu\] Time: [^()]+ \(([01]\d|2[0-3]):([0-5]\d)\)")
+
+
+def clock_event(db, line, change, now):
+    """Correlate only consecutive live events. Never infer a slot from a clock."""
+    menu = MENU_TIME.fullmatch(line)
+    c = db.get("candidate")
+    if menu and db["status"] == "matched" and c and c["settled"] and not c["historical"]:
+        if db.get("commit") or db["pendingWrite"] or db["slots"].get(c["slot"]) != c["atRead"]:
+            return None
+        return dict(start=now, target=int(menu[1])*3600 + int(menu[2])*60,
+                    candidate=c, player=db["player"], skip=db["skipWrite"], stage="jump")
+    if not change:
+        return None
+    event = line.partition("ACESAVE ")[2]
+    stage = change["stage"]
+    elapsed = now - change["start"]
+    if stage == "jump":
+        jump = re.fullmatch(r"CLOCK-JUMP ([+-])\d+ after (\d+)ms", event)
+        if jump and elapsed <= 1.5 and int(jump[2]) <= 1000:
+            change.update(stage="doubt", reason="clock-back" if jump[1] == "-" else "clock-forward")
+            return change
+    elif stage == "doubt" and elapsed <= 1.5:
+        # V1 may discard previously held submissions as it enters doubt.
+        if re.fullmatch(r"SAVE-LOST \d+ unresolved", event) and not change.get("lost"):
+            change["lost"] = True
+            return change
+        if event == "DOUBT " + change["reason"]:
+            change["stage"] = "settle"
+            return change
+    elif stage == "settle" and elapsed <= 8:
+        settled = re.fullmatch(r"SETTLED (lucia|jason) clock=(\d+) .+", event)
+        if (settled and settled[1] == change["player"] == db["player"]
+                and (int(settled[2]) - change["target"]) % 86400 <= 180):
+            # Keep the working kit, including spends since the original title read.
+            db.update(candidate=change["candidate"], status="matched", skipWrite=change["skip"])
+            note(db, f"VISE time change verified. Retained {change['candidate']['slot']} and working kit")
+    return None
+
+
+def process_batch(db, lines, current, historical, now, change):
+    # The menu evidence lives only in this watcher, never across a restart.
+    continuous = not historical and current == db["slots"]
+    if not continuous or (change and now - change["start"] > 8):
+        change = None
+    for line in lines:
+        if continuous:
+            change = clock_event(db, line, change, now)
+        if change and change["stage"] == "settle":
+            hold(db, "VISE time change pending settlement")
+        else:
+            process(db, line, historical, now)
+    reconcile(db, current, now)
+    return change
+
+
 def reconcile(db, current, now):
     before = db["slots"]
     db["slots"] = current
@@ -307,6 +363,7 @@ def observe(root, args, exited):
         raise SystemExit("Different schema or provider. Existing JSON left intact.")
     log = root / "bin" / "vise.log"
     first = True
+    change = None
     while True:
         if exited and exited():
             print("Game exited. Observer stopped.", flush=True)
@@ -322,6 +379,7 @@ def observe(root, args, exited):
                     f.seek(max(0, cursor["offset"] - 256))
                 rotated = not cursor or cursor["file"] != stamp(log) or tag(f.read(min(256, cursor["offset"]))) != cursor["tail"]
                 if rotated:
+                    change = None
                     hold(db, "New log. Waiting for a title read.")
                     db.update(started=False, skipWrite=False, player=None)
                     f.seek(0)
@@ -333,6 +391,7 @@ def observe(root, args, exited):
                 f.seek(max(0, pos - 256))
                 next_cursor = dict(file=stamp(log), offset=pos, tail=tag(f.read(min(pos, 256))))
         except (FileNotFoundError, PermissionError):
+            change = None
             if args.once:
                 raise
             time.sleep(.5)
@@ -350,12 +409,10 @@ def observe(root, args, exited):
                     hold(db, "Source changed outside the observation window")
                 db["slots"] = current
         lines = [x.strip() for x in chunk.decode("utf8", "replace").splitlines()
-                 if "ACESAVE " in x or "save blob:" in x]
+                 if "ACESAVE " in x or "save blob:" in x or "[vise-menu] Time:" in x]
         dirty = rotated or first or bool(lines) or db["slots"] != current
         waiting = bool(db.get("commit") or db["pendingWrite"])
-        for line in lines:
-            process(db, line, first, now)
-        reconcile(db, current, now)
+        change = process_batch(db, lines, current, first, now, change)
         db["cursor"] = next_cursor
         if first and args.spend_token:
             if exited():
