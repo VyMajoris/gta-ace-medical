@@ -167,7 +167,10 @@ def process(db, line, historical, now):
     elif event.startswith(("SAVE-MERGED", "SAVE-LOST")):
         db["commit"] = None
         db["pendingWrite"] = None
-        db["skipWrite"] = True
+        # SAVE-LOST discards V1's older queue. Only SAVE-MERGED announces
+        # that the following submission represents multiple writes.
+        if event.startswith("SAVE-MERGED"):
+            db["skipWrite"] = True
     elif event.startswith(("SAVE #", "SAVE-HELD ")):
         skip = db["skipWrite"]
         db["skipWrite"] = False

@@ -37,6 +37,14 @@ python .\observe.py "D:\Example\LarpMoreBetter-0.8.1" --spend-token lucia 2
 
 This spends one token from the V2 working kit at startup and resumes observation. The original snapshot stays intact. A mismatch, pending save, unverified load or empty kit prevents the spend. This is a diagnostic action. Omit the flag on ordinary launches. Verify the working count dropped to one in the JSON before loading the intended manual save. Check for the exact slot and revision and a transition back to two after the live marker. No V1 confirmation is needed.
 
+## First autosave after a manual load
+
+V1 logs `SAVE-LOST` when it discards its previous queue on entering doubt. The original V2 also suppressed the next submission. This left autosave v706 without a kit even though the manual load had already settled. V2 now clears outstanding pairs on that event and reserves the one-write skip for `SAVE-MERGED`, which announces multiple writes in the following submission. The four-second autosave window is unchanged. Earlier unbound revisions remain unbound.
+
+Run `python -B -m unittest -v test_autosave` from this directory. For a live check, use two bound manual revisions with different kits. Note the latest autosave, load the other manual revision and leave normal gameplay running. Verify a fresh title read, the restored kit and the first new SARC0015 revision in order. Check the JSON snapshot keyed by that revision. A later successful autosave alone cannot prove the first one paired.
+
+**Live regression passed.** Autosave v734 held J4/L1. Loading SARC0007 v1 triggered `SAVE-LOST 29 unresolved` and restored J4/L2. The first subsequent submission paired with v735 in the same observation cycle. The JSON held J4/L2 for that exact revision, retained J4/L1 for v734 and kept all eleven manual revisions unchanged. No manual save or token spend was needed.
+
 ## VISE menu time changes
 
 A live, settled match can survive a VISE menu time preset. V2 checks for the logged preset with a valid 24-hour time, a signed jump sampled within one second, and the corresponding clock doubt within 1.5 seconds of the preset. V1 can report lost submissions between the jump and doubt. V2 suspends pairing until the same protagonist settles within eight seconds of the preset and within the first 180 game seconds from the requested time. These are provisional limits. A successful match keeps the working counts, including any spend since the last load. The clock alone cannot select a save.
