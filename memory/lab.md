@@ -13,6 +13,7 @@ The early investigations live in separate Git branches and were developed in sib
 | Layout, focus, controller and mouse limitations | `research/interface` | [Medical interface](https://github.com/VyMajoris/gta-ace-medical/blob/b4d5a63cff893f6f445ed70bbd401c0f43088528/research/medical-interface.md) |
 | External storage, save bridge, identity and rollback | `research/storage` | [Save identity](https://github.com/VyMajoris/gta-ace-medical/blob/695e8ad4fccf9c34d64e568f0ee228d83d287750/research/save-identity.md) |
 | Original sampling and the later motion upgrade | `prototype/hit-detection` | [First probe](https://github.com/VyMajoris/gta-ace-medical/tree/a2fec428911be590e3756522373a00fa58a43f7c) · [Motion probe, HUD and reviewer](https://github.com/VyMajoris/gta-ace-medical/tree/bf294fce100b1bc831d30cc015d136021400e0a2) |
+| Independent limb observations | `prototype/limb-validation` | [Blind protocol](https://github.com/VyMajoris/gta-ace-medical/blob/b1a856cb8f08d57e7ce0fbc0ce701a050e3e8f53/README.md) · [Local reviewer](https://github.com/VyMajoris/gta-ace-medical/blob/b1a856cb8f08d57e7ce0fbc0ce701a050e3e8f53/Blind.html) |
 | Selected body map and two alternatives | `prototype/medical-screen` | [Standalone HTML](https://github.com/VyMajoris/gta-ace-medical/blob/948bf6b7f87ace08a0fd8b1e76c3236b1f46d4fb/medical-screen-prototype.html) · [Playtest guide](https://github.com/VyMajoris/gta-ace-medical/blob/948bf6b7f87ace08a0fd8b1e76c3236b1f46d4fb/PLAYTEST.md) |
 | Live body map with simulated treatment | `prototype/live-body-map` | [VISE script](https://github.com/VyMajoris/gta-ace-medical/blob/c9fdaddfa1691c690910217eafc48617dc2a8c85/ace_body_map_trial.luau) · [Anatomy texture](https://github.com/VyMajoris/gta-ace-medical/blob/c9fdaddfa1691c690910217eafc48617dc2a8c85/ace_body_regions.png) · [Trial guide](https://github.com/VyMajoris/gta-ace-medical/blob/c9fdaddfa1691c690910217eafc48617dc2a8c85/LIVE-TRIAL.md) |
 
@@ -58,9 +59,13 @@ V4 settles care after checking competing kit focus and direct cancellation. With
 
 ## Repeat a live observation
 
+Use [V3 for the blind comparison](https://github.com/VyMajoris/gta-ace-medical/issues/16#issuecomment-8016411029). The game showed the F8 sprite prompt even when the normal HUD callback did not fire. One F8 begins recording and the next ends that attempt. Leave a second of margin. Keep the protagonist’s observed side separate from the predicted tag. Only use the matching blind viewer. The scripted idle drill and mock frames verify plumbing alone. V3 ignores F7.
+
+### Prior V2 motion workflow
+
 **Baseline checked 2026-12-23** — Windows x64, offline story mode, LMB 0.8.1, VISE 0.9.8, title 1.0.2.1. Check the local LMB install’s `bin/BUILD.txt`, `bin/vise-bundle.json` and matching native profile before assuming the same behavior on another installation. Find the active install rather than depending on a drive letter.
 
-1. With the owner ready for a live trial, follow the [probe play guide](https://github.com/VyMajoris/gta-ace-medical/blob/bf294fce100b1bc831d30cc015d136021400e0a2/README.md). The checked machine already had an identical copy of `ace_hit_probe.luau` in `bin/scripts`. Check before replacing anything. The read-only script cannot protect story progress from normal gameplay.
+1. With the owner ready for a live trial, follow the [probe play guide](https://github.com/VyMajoris/gta-ace-medical/blob/bf294fce100b1bc831d30cc015d136021400e0a2/README.md). V2 and V3 share the same filename. Check the installed version and preserve the desired branch before switching. The read-only script cannot protect story progress from normal gameplay.
 2. Resume gameplay briefly after a hot reload. Look in `bin/vise.log` for `ACE-START v2` and `ACE1` records with a `P2` suffix section. Version 2 still uses the ACE1 prefix. `ACE-READ` identifies a failed read. A visible panel is a separate check from a running sampler.
 3. If drawing fails, the Windows Python/Tk helper `Live HUD.pyw` follows that log beside the running LMB executable. It looks for the game window and needs restarting after the game restarts. Frame generation can interfere with the built-in overlay. Verify logging before changing any graphics settings.
 4. Leave the case on Free or press F7 to label the intended trial. F8 marks without starting or stopping capture. Mark before the event and again once settled. An after-only marker can still locate earlier rows. F9 toggles display. Ask the player what happened independently. Log labels and intended targets are not ground truth.
