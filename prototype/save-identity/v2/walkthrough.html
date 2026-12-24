@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field Care · Save lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f4;color:#182f30;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:30px 22px}header,section{margin-bottom:20px}
+small,h2{font:700 12px/1.5 system-ui;letter-spacing:1.4px;text-transform:uppercase;color:#14695f}
+h1{font-size:clamp(25px,4vw,38px);line-height:1.15;letter-spacing:-1.4px;margin:8px 0}
+p{margin:6px 0 12px;max-width:80ch}h2{margin:0 0 10px}section{background:white;border:1px solid #d8e1dc;border-radius:12px;padding:19px}
+.grid{display:grid;grid-template-columns:1fr 1.6fr;gap:14px}.box{background:#e8f4ef;padding:16px;border-radius:8px}
+strong{display:block;font-size:24px;letter-spacing:-.7px}button{cursor:pointer;background:white;border:1px solid #c5d4ce;padding:9px 13px;font:600 14px system-ui;border-radius:7px;color:inherit}
+button:hover,button:focus-visible{border-color:#046b5c;outline:2px solid #b6d6cc}
+[aria-pressed=true],.next{background:#09685c;color:white;border-color:#09685c}
+button:disabled{opacity:.48;cursor:default;outline:0}nav,div.actions{display:flex;gap:7px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px;text-align:left;border-bottom:1px solid #e0e8e3}
+#latest{border-left:3px solid #09685c;padding-left:12px;font-weight:500;margin:16px 0 0}
+#history{max-height:180px;overflow:auto}summary{cursor:pointer;font-weight:600;margin-top:12px}
+#intro{margin:13px 0}footer{font-size:14px}#reset{float:right}@media(max-width:700px){.grid{grid-template-columns:1fr}section{padding:12px}td,th{padding:5px}}
+</style>
+<main>
+<header><small>Field care &nbsp; / &nbsp; Throwaway prototype 02</small>
+<h1>Which kit follows a save?</h1>
+<p>Can an external record restore the right supplies after a restart, rename or overwrite? Try simulated saves for both protagonists. This page runs in memory and never connects to GTA.</p></header>
+<section><button id="reset">Reset</button><h2>Live session</h2>
+<div class="grid"><div class="box" id="live"></div><div id="slots"></div></div>
+<p id="latest" role="status"></p>
+<details><summary id="count"></summary><div id="history"></div></details></section>
+<section><h2>Free play</h2><div class="actions" id="free"></div></section>
+<section><h2>Guided runs · choose a tab to start fresh</h2><nav id="tabs"></nav><p id="intro"></p><div class="actions" id="steps"></div></section>
+<footer>One token represents one supply. A and B use example slots 06 and 07. Revision numbers here stand in for directory identities. A live read also needs a settled character before restoration.</footer>
+</main>
+<script>
+const initial=()=>({player:'Lucia',kit:{Jason:4,Lucia:4},mode:'Ready',source:'New session',
+ slots:{A:null,B:null,Auto:null},history:[],serial:0,notice:'Save a kit, spend one, then reload the saved revision.'})
+function reduce(previous,action){
+ const s=structuredClone(previous),p=s.player,slot=action.at,entry=s.slots[slot]
+ if(action.type==='load'){
+  const match=entry&&s.history.find(x=>x.id===entry.id)
+  s.source=slot
+  if(!match){s.mode='Hold';s.notice='No verified kit for this revision. Spending is blocked. The last counts stay visible.'}
+  else {s.mode='Ready';s.kit={...match.kit};s.notice='Matched '+entry.name+' revision '+entry.id+'. Restored both kits.'}
+ }else if(action.type==='restart'){
+  s.mode='Hold';s.source='Awaiting load';s.notice='The live counts survived the restart. Choose a save to resume.'
+ }else if(action.type==='rename'||action.type==='copy'||action.type==='remove'){
+  if(!entry){s.notice='Save '+slot+' first.';return s}
+  if(action.type==='rename'){entry.name=entry.name==='Roadside'?'B':'Roadside';s.notice='The label changed. The same directory still identifies this kit.'}
+  if(action.type==='copy'){s.slots.A={name:'Copy',id:++s.serial};s.notice='A copy has a different directory identity. Loading A will require review.'}
+  if(action.type==='remove'){s.slots[slot]=null;s.notice='The slot disappeared. Its recorded kits remain in history.'}
+ }else if(s.mode==='Hold'){s.notice='Action blocked. Load an existing verified revision or reset the demo.'}
+ else if(action.type==='switch'){s.player=p==='Jason'?'Lucia':'Jason';s.notice='Both inventories travel with the save.'}
+ else if(action.type==='spend'){s.notice=s.kit[p]?p+' spent one token. Saved kits stayed unchanged.':'No supplies left.';s.kit[p]=Math.max(s.kit[p]-1,0)}
+ else if(action.type==='pickup'){s.kit[p]++;s.notice=p+' collected one simulated supply.'}
+ else if(action.type==='save'){
+  for(let i=0;i<(action.n||1);i++){
+   const id=++s.serial
+   s.slots[slot]={id,name:entry?.name||slot}
+   s.history.push({id,slot,kit:{...s.kit}})
+  }
+  s.notice=action.n?'Thirty autosaves recorded. Manual revisions are still available.':'Saved both kits to '+slot+'. Older revisions remain in history.'
+ }
+ return s
+}
+</script>
+<script>
+const actions={
+ a:['Save A','save','A'],b:['Save B','save','B'],use:['Spend one','spend'],get:['Pick up one','pickup'],
+ swap:['Switch player','switch'],exit:['Restart','restart'],la:['Load A','load','A'],lb:['Load B','load','B'],
+ auto:['30 autosaves','save','Auto',30],back:['Load auto','load','Auto'],name:['Rename B','rename','B'],
+ copy:['Copy B over A','copy','B'],del:['Remove B','remove','B']}
+const cases=[
+ ['Rollback','Save A at four, B at two and restart with one. Load B, then A. Watch Lucia’s count.','a use use b use exit lb la'],
+ ['Long session','After 30 autosaves, B still restores its original supplies.','use b use auto exit lb'],
+ ['Renamed or copied','A rename keeps identity. A separate copy needs review. Try spending while the copy is unresolved.','b name use lb copy la use lb'],
+ ['Overwrite','Overwrite B with a different kit, then remove the slot. Look at both recorded revisions.','b use b use lb del lb'],
+ ['Two players','Spend as Lucia, then collect as Jason. Load the older save and compare both counts.','a use swap get b use la lb']]
+const el=id=>document.getElementById(id),kit=k=>'J'+k.Jason+' / L'+k.Lucia
+let s,tab,step
+function button(text,run){const b=document.createElement('button');b.textContent=text;b.onclick=run;return b}
+function start(i){s=initial();tab=i;step=0;render()}
+function act(k){const [,type,at,n]=actions[k];s=reduce(s,{type,at,n});render()}
+function render(){
+ el('live').innerHTML='<small>'+s.mode+' · '+s.source+'</small><strong>'+s.player+' playing</strong>Jason &nbsp; '+s.kit.Jason+' &nbsp; · &nbsp; Lucia &nbsp; '+s.kit.Lucia
+ el('slots').innerHTML='<table><tr><th>Slot</th><th>Label</th><th>Revision</th><th>Kit</th></tr>'+Object.entries(s.slots).map(([slot,x],i)=>{
+ const rec=x&&s.history.find(y=>y.id===x.id)
+ return '<tr><td>'+['06','07','15'][i]+'</td><td>'+(x?.name||slot)+'</td><td>'+(x?.id||'—')+'</td><td>'+(rec?kit(rec.kit):x?'Unverified':'Empty')+'</td></tr>'}).join('')+'</table>'
+ el('latest').textContent=s.notice;el('count').textContent='Recorded revisions ('+s.history.length+')'
+ el('history').innerHTML=s.history.slice().reverse().map(r=>'<div>'+r.slot+' · revision '+r.id+' · '+kit(r.kit)+'</div>').join('')||'No snapshots yet.'
+ el('tabs').replaceChildren(...cases.map(([name],i)=>{const b=button(name,()=>start(i));b.setAttribute('aria-pressed',i===tab);return b}))
+ el('steps').replaceChildren()
+ if(tab<0){el('intro').textContent='Choose a guided run to reset the session and follow the steps.';return}
+ const [,intro,list]=cases[tab],seq=list.split(' ')
+ el('intro').textContent=intro+(step===seq.length?' Run complete.':'')
+ seq.forEach((k,i)=>{const b=button((i+1)+' · '+actions[k][0],()=>{step++;act(k)});b.disabled=i!==step;if(!b.disabled)b.className='next';el('steps').append(b)})
+}
+for(const [k,[label]] of Object.entries(actions))el('free').append(button(label,()=>{tab=-1;act(k)}))
+el('reset').onclick=()=>start(0);start(0)
+</script></html>

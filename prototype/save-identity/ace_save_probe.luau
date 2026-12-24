@@ -214,7 +214,7 @@ local function spend(now)
 end
 
 local function hud(now)
-    local help = "F2 step   F7 spend   F3 mark   F4 hide"
+    local help = "F2 step   F7 spend   F4 mark   END hide"
     local out = {"ACE SAVE   " .. string.upper(mode) .. "   step: " .. steps[step]}
     if mode == "blocked" then
         table.insert(out, "Stored record is " .. reason .. ". Left untouched.")
@@ -225,8 +225,8 @@ local function hud(now)
     if mode == "doubt" then
         table.insert(out, "Which save is this? Spending is off. (" .. reason .. ")")
         if settled then
-            table.insert(out, if choice == 0 then "F7 to choose. F3 cannot confirm yet." else choice .. "/" .. #choices .. "  " .. describe(choices[choice]))
-            help = "F7 next choice   F3 confirm   F2 step   F4 hide"
+            table.insert(out, if choice == 0 then "F7 to choose. F4 cannot confirm yet." else choice .. "/" .. #choices .. "  " .. describe(choices[choice]))
+            help = "F7 next choice   F4 confirm   F2 step   END hide"
         else
             table.insert(out, "Waiting for the game to settle")
         end
@@ -253,10 +253,10 @@ local function sample(ms)
         who = people[hash] or string.format("other-%08X", hash)}, nil
 end
 
-local lastGap
+local lastGap, announced
 local function update()
     local ms = vise.perf.now_ms()
-    if vise.input.just_pressed("F4") then visible = not visible end
+    if vise.input.just_pressed("END") then visible = not visible end
     if mode == "boot" then
         local result = loadRecord()
         log("START", "schema=" .. SCHEMA .. " record=" .. result)
@@ -302,6 +302,11 @@ local function update()
     -- Counts accepted story-save submissions in this process. It names no slot.
     local total = read("VISE::_STORY_SAVE_WRITE_COUNT", "->u64")
     total = tonumber(total)
+    if not announced then
+        announced = true
+        log("READY", string.format("%s kit=%s saves=%d counter=%s bank=%s",now.who,
+            kit(record.tokens),#record.saves,if total then "available" else "unavailable",bankStatus(now.bank)))
+    end
     if total then
         if writes and total > writes then saveSeen(now, total - writes) end
         writes = total
@@ -313,12 +318,12 @@ local function update()
         if waited >= SETTLE_MS and (now.bank or waited >= BANK_WAIT_MS) then offer(now) end
     end
 
-    if vise.input.just_pressed("F2") then step = step % #steps + 1 end
+    if vise.input.just_pressed("F2") then step = step % #steps + 1 log("STEP",steps[step]) end
     if vise.input.just_pressed("F7") then
         if mode == "trusted" then spend(now)
         elseif settled then choice = choice % #choices + 1 notice = "" end
     end
-    if vise.input.just_pressed("F3") then
+    if vise.input.just_pressed("F4") then
         local wanted = steps[step]
         if mode == "doubt" then
             if settled then confirm(now) end

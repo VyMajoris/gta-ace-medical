@@ -1,0 +1,310 @@
+"""Throwaway, offline LMB 0.8.1 observer. No game writes. Python 3.12+."""
+import argparse
+import hashlib
+import json
+import os
+import re
+import time
+from pathlib import Path
+
+HOME = Path(os.getenv("LOCALAPPDATA", Path.home())) / "GTA-ACE-Medical" / "PROTOTYPE-wipe-me"
+DB = HOME / "save-identity-v2.json"
+SLOT = r"SARC00(?:0[0-9]|1[0-5])"
+READ = re.compile(r"save blob: (" + SLOT + r") read by the title \(read_(?:async|blobs), .*?, (new generation|same load)$")
+
+
+def tag(value):
+    return hashlib.sha256(str(value).encode()).hexdigest()[:24]
+
+
+def stamp(path):
+    # Directory identity only. A rename on the same volume retains the file ID.
+    info = path.stat()
+    if not info.st_ino:
+        raise SystemExit("Directory identifiers unavailable. No safe match.")
+    return tag((info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", 0)))
+
+
+def inventory(root):
+    # Exact active layout only. Skip backups, deleted containers and vN.new.
+    providers = [p for p in (root / "data").glob("*/saves/*/*")
+                 if p.is_dir() and any(re.fullmatch(SLOT + r"~[0-9a-f]+", x.name)
+                                       for x in p.iterdir() if x.is_dir())]
+    if len(providers) != 1:
+        raise SystemExit("Expected one active provider. Refusing to mix profiles.")
+    provider = providers[0]
+    index = {}
+    for folder in provider.iterdir():
+        m = re.fullmatch("(" + SLOT + r")~[0-9a-f]+", folder.name)
+        if not m or not folder.is_dir() or folder.is_symlink():
+            continue
+        slot = m[1]
+        if slot in index:
+            raise SystemExit("Two directories claim " + slot + ". Stopping.")
+        versions = [v for v in folder.iterdir() if re.fullmatch(r"v[0-9]+", v.name)
+                    and v.is_dir() and not v.is_symlink()]
+        if not versions:
+            continue
+        v = max(versions, key=lambda x: int(x.name[1:]))
+        index[slot] = {"version": v.name, "directory": stamp(folder),
+                       "revision": tag((stamp(v), v.name, v.stat().st_mtime_ns))}
+    return stamp(provider), index
+
+
+def persist(db):
+    # One local writer, one atomic replacement and one previous good generation.
+    tmp = DB.with_suffix(".tmp")
+    with tmp.open("w", encoding="utf8") as out:
+        json.dump(db, out, indent=2)
+        out.flush()
+        os.fsync(out.fileno())
+    if DB.exists():
+        backup = DB.with_suffix(".previous.tmp")
+        backup.write_bytes(DB.read_bytes())
+        os.replace(backup, DB.with_suffix(".previous.json"))
+    os.replace(tmp, DB)
+
+
+def note(db, message):
+    db["trace"] = (db["trace"] + [message])[-32:]
+    print(message, flush=True)
+
+
+def remember(db, row, slot, tokens, evidence):
+    key = row["revision"]
+    if key in db["snapshots"]:
+        raise SystemExit("Existing snapshot protected. No replacement.")
+    db["snapshots"][key] = dict(row, slot=slot, kit=tokens, evidence=evidence)
+    note(db, f"Recorded {slot} {row['version']} {tokens} ({evidence})")
+
+
+def hold(db, reason):
+    db["status"] = "hold"
+    db["candidate"] = None
+    db["confirmedChoice"] = None
+    db["pendingWrite"] = None
+    db["commit"] = None
+    note(db, reason)
+
+
+def process(db, line, historical, now):
+    read = READ.search(line)
+    if read:
+        slot, kind = read.groups()
+        if kind == "same load" and (db["candidate"] or {}).get("slot") == slot:
+            return
+        hold(db, f"Title read {slot} ({kind})")
+        db["candidate"] = {"slot": slot, "atRead": db["slots"].get(slot),
+                           "historical": historical, "settled": False}
+        return
+    if "ACESAVE " not in line:
+        return
+    event = line.split("ACESAVE ", 1)[1]
+    c = db["candidate"]
+    if event.startswith(("GAP load-pending", "UNDETECTED", "WRITE-FAILED", "READ-ERROR", "MANUAL ")):
+        hold(db, event.split(" ", 2)[0] + " awaiting new evidence")
+    elif event.startswith("START "):
+        if db["started"]:
+            hold(db, "Script reloaded")
+        db["started"] = True
+    elif event.startswith("DOUBT ") and (not c or c["settled"]):
+        hold(db, "Unpaired transition")
+    elif event.startswith(("READY ", "SWITCH ", "SETTLED ")):
+        who = event.split()[1].split(">")[-1]
+        db["player"] = who if who in ("jason", "lucia") else None
+        if not db["player"]:
+            hold(db, "Unrecognized protagonist")
+        elif c and event.startswith("SETTLED ") and not c["settled"]:
+            c["settled"] = True
+            row = db["slots"].get(c["slot"])
+            if not row or row != c["atRead"]:
+                hold(db, "Revision unavailable or changed during load")
+                return
+            snap = db["snapshots"].get(row["revision"])
+            if not c["historical"] and snap and snap["directory"] == row["directory"]:
+                db["live"] = snap["kit"].copy()
+                db["status"] = "matched"
+                note(db, f"Shadow restore {c['slot']} {row['version']} {db['live']}")
+            else:
+                note(db, f"Settled {c['slot']}. Hold until verified.")
+    elif event.startswith("VERDICT "):
+        m = re.search(r"picked=#(\d+):(save-[AB]) .*?kit=J([0-4])/L([0-4])", event)
+        if c and c["settled"] and m:
+            db["confirmedChoice"] = {"label": m[2], "kit": {"jason": int(m[3]), "lucia": int(m[4])}}
+            note(db, "V1 choice observed. No automatic import.")
+        elif "picked=new-game" in event:
+            hold(db, "New story")
+    elif event.startswith("SPEND "):
+        db["commit"] = None
+        db["confirmedChoice"] = None
+        m = re.fullmatch(r"SPEND (jason|lucia) kit=J([0-4])/L([0-4])", event)
+        if m and db["status"] == "matched" and db["player"] == m[1]:
+            expected = db["live"].copy()
+            expected[m[1]] -= 1
+            if expected == {"jason": int(m[2]), "lucia": int(m[3])}:
+                db["live"] = expected
+                note(db, f"Observed spend {expected}")
+                return
+        hold(db, "Unmatched spend")
+    elif event.startswith(("SAVE-MERGED", "SAVE-LOST")):
+        db["commit"] = None
+        db["pendingWrite"] = None
+        db["skipWrite"] = True
+    elif event.startswith(("SAVE #", "SAVE-HELD ")):
+        skip = db["skipWrite"]
+        db["skipWrite"] = False
+        if historical or db["status"] != "matched" or skip:
+            return
+        if event.startswith("SAVE #"):
+            kit = db["live"]
+            if not event.endswith(f"kit=J{kit['jason']}/L{kit['lucia']}"):
+                hold(db, "V1 and shadow kit disagree")
+                return
+        if db["pendingWrite"]:
+            db["pendingWrite"] = None
+            note(db, "Overlapping submissions. No snapshot.")
+            return
+        db["pendingWrite"] = {"kit": db["live"].copy(), "time": now}
+
+
+def reconcile(db, current, now):
+    before = db["slots"]
+    db["slots"] = current
+    changed = [s for s in current if before.get(s) != current[s]]
+    missing = before.keys() - current.keys()
+    for s in missing:
+        note(db, f"{s} no longer present. History retained.")
+    for s in changed:
+        row = current[s]
+        old = next((k for k in missing if before[k] == row), None)
+        if old:
+            note(db, f"Directory moved {old} to {s}. Same revision.")
+        else:
+            note(db, f"Observed {s} {row['version']}")
+    c = db["candidate"]
+    if c and c["slot"] in missing:
+        hold(db, "Source removed or moved")
+    pending = db["pendingWrite"]
+    if pending and now - pending["time"] > 4:
+        db["pendingWrite"] = None
+        note(db, "Submission expired without a unique commit")
+    # Directory commits can precede the next VISE tick. Accept either order.
+    if db.get("commit") and now - db["commit"]["time"] > 4:
+        db["commit"] = None
+    if changed or missing:
+        if missing or len(changed) != 1 or db.get("commit") or db["status"] != "matched":
+            db.update(pendingWrite=None, commit=None)
+            return
+        slot = changed[0]
+        row, prev = current[slot], before.get(slot)
+        if prev and (row["directory"] != prev["directory"] or
+                     int(row["version"][1:]) != int(prev["version"][1:]) + 1):
+            db.update(pendingWrite=None, commit=None)
+            note(db, "Discontinuous revision. No snapshot.")
+            return
+        db["commit"] = {"slot": slot, "time": now}
+    if db.get("commit") and db["pendingWrite"]:
+        slot = db["commit"]["slot"]
+        row = current[slot]
+        if row["revision"] not in db["snapshots"]:
+            remember(db, row, slot, db["pendingWrite"]["kit"], "paired submission and observed directory")
+        db.update(pendingWrite=None, commit=None)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path, nargs="?", help="LMB directory containing bin and data")
+    parser.add_argument("--watch", type=int, default=0, help="seconds to follow")
+    parser.add_argument("--confirm", help="once only, adopt owner-verified V1 choice e.g. SARC0007:v1:save-B")
+    args = parser.parse_args()
+    if not args.root:
+        from tkinter import filedialog
+        folder = filedialog.askdirectory(title="Select the LMB folder containing bin and data")
+        if not folder:
+            return
+        args.root = Path(folder)
+        args.watch = args.watch or 900
+    root = args.root.resolve()
+    if HOME.resolve().is_relative_to(root):
+        raise SystemExit("Output must be outside LMB.")
+    HOME.mkdir(parents=True, exist_ok=True)
+    lock = (HOME / "observer.lock").open("a+b")
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+    profile, current = inventory(root)
+    db = json.loads(DB.read_text(encoding="utf8")) if DB.exists() else {
+        "schema": 2, "provider": profile, "slots": current, "snapshots": {}, "live": None,
+        "trace": [], "cursor": None, "player": None, "started": False, "skipWrite": False}
+    if db["schema"] != 2 or db["provider"] != profile:
+        raise SystemExit("Different schema or provider. Existing JSON left intact.")
+    log = root / "bin" / "vise.log"
+    end = time.monotonic() + args.watch
+    first = True
+    while True:
+        now = time.monotonic()
+        try:
+            p, current = inventory(root)
+            if p != profile:
+                raise SystemExit("Provider changed.")
+            with log.open("rb") as f:
+                cursor = db["cursor"]
+                if cursor:
+                    f.seek(max(0, cursor["offset"] - 256))
+                rotated = not cursor or cursor["file"] != stamp(log) or tag(f.read(min(256, cursor["offset"]))) != cursor["tail"]
+                if rotated:
+                    hold(db, "New log. Waiting for a title read.")
+                    db.update(started=False, skipWrite=False, player=None)
+                    f.seek(0)
+                    # While following a new game process we can observe its first load live.
+                offset = f.tell()
+                chunk = f.read()
+                chunk = chunk[:chunk.rfind(b"\n") + 1]
+                pos = offset + len(chunk)
+                f.seek(max(0, pos - 256))
+                next_cursor = dict(file=stamp(log), offset=pos, tail=tag(f.read(min(pos, 256))))
+        except FileNotFoundError:
+            if now >= end:
+                raise
+            time.sleep(.5)
+            continue
+        # The first pass can reconstruct evidence, never pair old events to today's files.
+        if first:
+            db["commit"] = None
+            db["pendingWrite"] = None
+            if db["slots"] != current:
+                c = db["candidate"]
+                if c and c["atRead"] != current.get(c["slot"]):
+                    hold(db, "Source changed outside the observation window")
+                db["slots"] = current
+        lines = [x.strip() for x in chunk.decode("utf8", "replace").splitlines()
+                 if "ACESAVE " in x or "save blob:" in x]
+        dirty = rotated or first or bool(lines) or db["slots"] != current
+        waiting = bool(db.get("commit") or db["pendingWrite"])
+        for line in lines:
+            process(db, line, first, now)
+        reconcile(db, current, now)
+        db["cursor"] = next_cursor
+        if args.confirm:
+            c, picked = db["candidate"], db["confirmedChoice"]
+            if not c or not picked or not c["settled"] or not c["atRead"] or c["atRead"] != current.get(c["slot"]):
+                raise SystemExit("No matching settled choice.")
+            row = c["atRead"]
+            if args.confirm != f"{c['slot']}:{row['version']}:{picked['label']}":
+                raise SystemExit("Choice mismatch.")
+            remember(db, row, c["slot"], picked["kit"], "owner verified V1 choice")
+            db.update(live=picked["kit"].copy(), status="matched", confirmedChoice=None)
+            args.confirm = None
+        if dirty or (waiting and not db.get("commit") and not db["pendingWrite"]):
+            persist(db)
+            if dirty:
+                active = (db["candidate"] or {}).get("slot", "unknown")
+                print(f"{len(current)} slots | {active} | {db['status']} | {db['live']} | {len(db['snapshots'])} snapshots", flush=True)
+        first = False
+        if now >= end:
+            break
+        time.sleep(.4)
+
+
+if __name__ == "__main__":
+    main()

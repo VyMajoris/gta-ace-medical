@@ -1,6 +1,8 @@
 # Can we tell which save is loaded?
 
-Throwaway probe for [Will the proposed save identity survive a rollback and a character switch?](https://github.com/VyMajoris/gta-ace-medical/issues/13). Offline LMB 0.8.1, VISE 0.9.8, game 1.0.2.1. **Not yet run in the game.**
+Throwaway probe for [Will the proposed save identity survive a rollback and a character switch?](https://github.com/VyMajoris/gta-ace-medical/issues/13). Offline LMB 0.8.1, VISE 0.9.8, game 1.0.2.1. The owner ran V1 as Lucia. Manual restores worked across restart, but the clock heuristic produced conflicting matches and V1 lost a labelled marker after 24 newer submissions.
+
+See [V2, the external slot observer](v2/README.md) for the follow-up. It reads V1 events and LMB directory metadata. It has its own JSON file. V1 still controls the original HUD.
 
 [Open the offline walkthrough](walkthrough.html) by downloading the file and double-clicking it. Try **Identical clues** first. The browser simulates the two slots, including the player's knowledge of which was loaded. It cannot tell us whether LMB will signal a load. The [original probe](https://github.com/VyMajoris/gta-ace-medical/tree/b3efbf9d5fb1c3e67a47c3be0effdc05acc6f523/prototype/save-identity) supplies the token and matching logic.
 
@@ -17,14 +19,16 @@ It reads the game and writes only its own VISE storage file. It never changes he
 | --- | --- | --- |
 | F2 | Choose the step you are about to do | Same |
 | F7 | Spend one token | Next choice |
-| F3 | Mark the step in the log | Confirm after choosing |
-| F4 | Hide or show the panel | Same |
+| F4 | Mark the step in the log | Confirm after choosing |
+| END | Hide or show the panel | Same |
+
+On the owner's build F4 also opens the VISE menu. Backspace closes it. Another script uses F3.
 
 ## Play through
 
-Answer from what **you** did. The menu starts with no selection. F7 cycles the choices, including recorded saves, keeping the current tokens if no load happened, and starting fresh for a new story. F3 accepts the highlighted choice. If unsure, leave the question open. Tokens displayed while waiting belong to the last confirmed state. If the panel does not ask after a load, choose the matching load step with F2 and press F3. That records a missed load.
+Answer from what **you** did. The menu starts with no selection. F7 cycles the choices, including recorded saves, keeping the current tokens if no load happened, and starting fresh for a new story. F4 accepts the highlighted choice. If unsure, leave the question open. Tokens displayed while waiting belong to the last confirmed state. If the panel does not ask after a load, choose the matching load step with F2 and press F4. That records a missed load.
 
-1. Choose step `save-A`, then save manually in one slot. Check the panel recorded it. If the counter is unavailable, press F3 once after the save completes to mark it manually. A manual mark cannot prove detection.
+1. Choose step `save-A`, then save manually in one slot. Check the panel recorded it. If the counter is unavailable, press F4 once after the save completes to mark it manually. A manual mark cannot prove detection.
 2. Spend two tokens. Play for a few minutes. Choose `save-B` and save in a second slot.
 3. Switch protagonist. Spend one token. Check the other protagonist's count did not change.
 4. Load A. Answer the question. Both should have four tokens.

@@ -1,0 +1,36 @@
+# Can an external JSON file follow a story save?
+
+Throwaway V2 experiment for [Will the proposed save identity survive a rollback and a character switch?](https://github.com/VyMajoris/gta-ace-medical/issues/13). A match changes **only the local simulation**. The observer reads VISE log events and directory metadata, never save file contents. It sends no commands to the game.
+
+## Try the model
+
+Double-click [walkthrough.html](walkthrough.html) for five guided runs and free play. Selecting a tab resets the simulation. Pickups and display names are examples. The page runs entirely in memory.
+
+## Observe offline LMB on Windows
+
+Use Python 3.12+ with the [V1 probe](../README.md) already running. The console needs V1's log events to tell when a load has settled. Double-click [observe.py](observe.py), choose the LMB folder containing `bin` and `data` and keep the console open for up to 15 minutes. Alternatively, run this command from this directory.
+
+```powershell
+python .\observe.py "D:\Example\LarpMoreBetter-0.8.1" --watch 900
+```
+
+Omit `--watch` with a path for one scan. Ctrl+C ends a watch. Use one observer at a time. Inspect `%LOCALAPPDATA%\GTA-ACE-Medical\PROTOTYPE-wipe-me\save-identity-v2.json`. Its sibling `.previous.json` holds the preceding write. Stop the watcher before moving the scratch folder aside for a fresh run. Keep logs and JSON private.
+
+1. Check `slots` for committed revisions and `candidate` for the requested slot. Existing saves have no inferred kit. A historical title read cannot prove the current revision was present then.
+2. Establish one baseline on disposable progress. Verify a labelled V1 save, reload it, and confirm the corresponding V1 marker. Stop the observer. Only when the manual choice, candidate and revision agree, adopt the choice explicitly. Substitute the slot, version and V1 label. This example matches the owner's verified B run.
+
+```powershell
+python .\observe.py "D:\Example\LarpMoreBetter-0.8.1" --confirm SARC0007:v1:save-B --watch 900
+```
+
+3. Once matched, a V1 spend changes `live` and preserves the snapshot. During observation a single submission paired with a single committed directory change within four seconds can create a snapshot. Keep V1 and V2 counts aligned before spending.
+4. With the watcher running, load a recorded revision. Wait for gameplay and V1 to settle. Inspect the console before pressing any probe keys. Look for the slot, revision and a `Shadow restore` of both counts. The V1 HUD can still say DOUBT. V2 cannot change V1. Unknown revisions should stay on hold with the last counts visible.
+5. Repeat with a different slot or restart while monitoring. Loads already in the log on observer startup are historical. Never rename, delete or overwrite real saves to exercise the demo.
+
+## What counts as evidence
+
+- One provider per scratch database. Only [committed LMB version directories](https://github.com/larp-more-better/larp-more-better/blob/v0.8.1/crates/larp-hle/src/modules/xgamesave.rs#L1-L18) count. Directory identities use volume, file ID and creation time, plus version name and modification time for revisions. Moving an intact directory to another supported slot on the same volume can retain identity. Copies, transfers across volumes and arbitrary folder names fall outside this guarantee. In-place edits can escape detection.
+- [VISE logs accepted reads](https://github.com/letilav0/VISE/blob/v0.9.8/core/src/save_blob.cpp#L512-L534). A subsequent settled event supports a match. Neither proves async completion. Missed reads, delayed or overlapping events, checkpoints and new campaigns remain risks. The four-second window is provisional.
+- The file holds the active kit, slot index, revision snapshots and short trace. Only the trace rolls over. Storage grows without bound for this experiment. The observer atomically replaces its JSON and keeps a previous copy for manual recovery. No real health, item pickups or treatments are connected.
+- The restart trace showed an autosave read before V1 startup and a manual read of SARC0007. The owner's verified B choice supplied the first kit. Live observation indexed nine slots and paired six successive autosave revisions (506 through 511) with J4/L2. The B snapshot was still present.
+- A scratch replay with the captured B read sequence restored J4/L2 from J4/L1 before any V1 verdict. A separate scratch run retained B through 30 autosaves, followed an intact directory rename and held on an unknown copy and overwrite. These are simulations. A live repeat with different counts and an independent protagonist switch remain useful.
