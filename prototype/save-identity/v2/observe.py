@@ -112,6 +112,8 @@ def process(db, line, historical, now):
     elif event.startswith("DOUBT ") and (not c or c["settled"]):
         hold(db, "Unpaired transition")
     elif event.startswith(("READY ", "SWITCH ", "SETTLED ")):
+        if event.startswith("SWITCH "):
+            db.update(commit=None, pendingWrite=None)
         who = event.split()[1].split(">")[-1]
         db["player"] = who if who in ("jason", "lucia") else None
         if not db["player"]:
@@ -131,6 +133,7 @@ def process(db, line, historical, now):
             else:
                 note(db, f"Settled {c['slot']}. Hold until verified.")
     elif event.startswith("VERDICT "):
+        db.update(commit=None, pendingWrite=None)
         m = re.search(r"picked=#(\d+):(save-[AB]) .*?kit=J([0-4])/L([0-4])", event)
         if c and c["settled"] and m:
             db["confirmedChoice"] = {"label": m[2], "kit": {"jason": int(m[3]), "lucia": int(m[4])}}
@@ -164,7 +167,7 @@ def process(db, line, historical, now):
                 hold(db, "V1 and shadow kit disagree")
                 return
         if db["pendingWrite"]:
-            db["pendingWrite"] = None
+            db.update(commit=None, pendingWrite=None)
             note(db, "Overlapping submissions. No snapshot.")
             return
         db["pendingWrite"] = {"kit": db["live"].copy(), "time": now}
@@ -191,11 +194,16 @@ def reconcile(db, current, now):
     if pending and now - pending["time"] > 4:
         db["pendingWrite"] = None
         note(db, "Submission expired without a unique commit")
-    # Directory commits can precede the next VISE tick. Accept either order.
-    if db.get("commit") and now - db["commit"]["time"] > 4:
+    # A new manual slot may land while VISE is waiting for the save menu to close.
+    # Only extend that direction and only for a first revision in a free slot.
+    seen = db.get("commit")
+    if seen and now - seen["time"] > seen["window"]:
+        note(db, f"Expired {seen['slot']} after {seen['window']}s without a submission")
         db["commit"] = None
     if changed or missing:
         if missing or len(changed) != 1 or db.get("commit") or db["status"] != "matched":
+            if db.get("commit") or db.get("pendingWrite"):
+                note(db, "Conflicting directory observations. No snapshot.")
             db.update(pendingWrite=None, commit=None)
             return
         slot = changed[0]
@@ -205,12 +213,19 @@ def reconcile(db, current, now):
             db.update(pendingWrite=None, commit=None)
             note(db, "Discontinuous revision. No snapshot.")
             return
-        db["commit"] = {"slot": slot, "time": now}
+        fresh = prev is None and slot != "SARC0015" and row["version"] == "v1"
+        db["commit"] = {"slot": slot, "time": now, "window": 60 if fresh else 4,
+                        "row": row, "kit": db["live"].copy()}
     if db.get("commit") and db["pendingWrite"]:
-        slot = db["commit"]["slot"]
+        commit, signal = db["commit"], db["pendingWrite"]
+        slot = commit["slot"]
         row = current[slot]
-        if row["revision"] not in db["snapshots"]:
-            remember(db, row, slot, db["pendingWrite"]["kit"], "paired submission and observed directory")
+        if row != commit["row"] or commit["kit"] != signal["kit"] or signal["kit"] != db["live"]:
+            note(db, "Kit or revision changed during pairing. No snapshot.")
+        elif row["revision"] not in db["snapshots"]:
+            delay = signal["time"] - commit["time"]
+            note(db, f"{slot} submission relative to directory {delay:+.1f}s")
+            remember(db, row, slot, signal["kit"], "paired submission and observed directory")
         db.update(pendingWrite=None, commit=None)
 
 
