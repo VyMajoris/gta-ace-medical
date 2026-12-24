@@ -1,6 +1,6 @@
 # Medical item models
 
-Throwaway prototype. Can our own item models be loaded and worn in the game? It starts with one tourniquet in three sizes: **packed** for the hand, **arm** and **leg** for a treated limb. **Built and checked outside the game. The models have not been seen in it yet.**
+Throwaway prototype. Can our own item models be loaded and worn in the game? It starts with one tourniquet in three sizes: **packed** for the hand, **arm** and **leg** for a treated limb. **The arm model has loaded in the game and stayed on the left arm. The packed and leg models have not been tried.**
 
 - `tourniquet.py` holds the measurements and writes the OBJ files. The shape is original, based on how windlass tourniquets work.
 - `preview.py` draws them. Its colors only approximate the game's.
