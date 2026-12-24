@@ -1,6 +1,6 @@
 # Does the kit give you enough time?
 
-Throwaway prototype for [Do the starting kit and treatment times give the player enough time to stabilize?](https://github.com/VyMajoris/gta-ace-medical/issues/18). **Awaiting the owner's playtest. Nothing here is decided.**
+Throwaway prototype for [Do the starting kit and treatment times give the player enough time to stabilize?](https://github.com/VyMajoris/gta-ace-medical/issues/18). **Decided:** the owner played it and [kept the agreed values](https://github.com/VyMajoris/gta-ace-medical/issues/18#issuecomment-8030375160).
 
 Open [kit-pacing.html](kit-pacing.html) in a desktop browser. It uses the approved body map with simulated health and supplies. It never touches the game or a save.
 
