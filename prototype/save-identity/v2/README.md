@@ -41,7 +41,15 @@ This spends one token from the V2 working kit at startup and resumes observation
 
 A live, settled match can survive a VISE menu time preset. V2 checks for the logged preset with a valid 24-hour time, a signed jump sampled within one second, and the corresponding clock doubt within 1.5 seconds of the preset. V1 can report lost submissions between the jump and doubt. V2 suspends pairing until the same protagonist settles within eight seconds of the preset and within the first 180 game seconds from the requested time. These are provisional limits. A successful match keeps the working counts, including any spend since the last load. The clock alone cannot select a save.
 
-A competing read, save event, gap, changed directory index or restart breaks that sequence. Historical events cannot clear a hold. For a fresh trial, load a known manual revision and check the live match. Save into a disposable empty slot, verify its new snapshot, then spend once and use a VISE time preset far from the current time. Check for `VISE time change verified` before overwriting only that disposable slot. Compare both revision keys and kit counts. Run `python -B -m unittest -v test_clock` in this folder for synthetic checks.
+A competing read, save event, gap, changed directory index or restart breaks that sequence. Historical events cannot clear a hold. For a fresh trial, load a known manual revision and check the live match. Save into a disposable empty slot, verify its new snapshot, then spend once and use a VISE time preset far from the current time. Check for `VISE time change verified` before overwriting only that disposable slot. Compare both revision keys and kit counts. Run `python -B -m unittest -v` in this folder for synthetic checks.
+
+During the retry, Windows denied replacement of the scratch JSON while V2 was following a load. The committed file retained the live title read. Restarting the observer consumed the remaining log and matched that revision. V2 now retries Windows errors 5 and 32 for up to eight attempts per atomic replacement. On persistent failure it stops and keeps the last committed JSON. Use a reader that permits delete sharing when watching the file on Windows.
+
+## Live retry with a VISE preset
+
+The owner loaded the previously bound B revision and created a disposable SARC0010 v1. V2 paired J4/L2 after 6.1 seconds. Following the load and Windows recovery described above, one simulated spend left J4/L1 live. The owner set Noon. V1 reported a backward jump of 22,086 game seconds and clock doubt. V2 verified the preset on settlement, retained SARC0010 and kept J4/L1 through four autosaves.
+
+The owner overwrote the disposable slot once. V2 observed v2 and received confirmation 6.5 seconds later. The original revision key still held J4/L2 and the new key held J4/L1. The ten other manual revisions were unchanged. The observer retained the match after its own restart. Reloading v2 in the game remains untested. Another preset after a paired overwrite was tested in simulation only. An unbound successor cannot use this exception.
 
 ## What counts as evidence
 

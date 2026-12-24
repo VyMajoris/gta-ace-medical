@@ -48,6 +48,18 @@ class ClockTests(unittest.TestCase):
         self.feed(WRITE, t=17)
         self.assertEqual(self.db["snapshots"]["old"]["kit"], dict(jason=4, lucia=2))
         self.assertEqual(self.db["snapshots"]["new"]["kit"], dict(jason=4, lucia=1))
+        self.feed(NOON, BACK, DOUBT, t=20)
+        self.feed(SETTLED, t=22)
+        self.assertEqual(self.db["status"], "matched")
+        self.assertEqual(self.db["candidate"]["atRead"]["revision"], "old")
+        self.assertEqual(self.db["live"]["lucia"], 1)
+
+    def test_unbound_overwrite_cannot_use_time_exception(self):
+        self.slots = {SLOT: dict(self.old, version="v2", revision="unbound")}
+        self.feed(t=1)
+        self.feed(t=65)
+        self.feed(NOON, BACK, DOUBT, SETTLED, t=70)
+        self.assertEqual(self.db["status"], "hold")
 
     def test_forward_preserves_existing_skip(self):
         self.db["skipWrite"] = True

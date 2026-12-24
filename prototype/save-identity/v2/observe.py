@@ -53,6 +53,18 @@ def inventory(root):
     return stamp(provider), index
 
 
+def replace_snapshot(source, target):
+    # A Windows reader without delete sharing can briefly block a rename.
+    for attempt in range(8):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError as exc:
+            if getattr(exc, "winerror", None) not in (5, 32) or attempt == 7:
+                raise
+            time.sleep(min(.025 * 2**attempt, .4))
+
+
 def persist(db):
     # One local writer, one atomic replacement and one previous good generation.
     tmp = DB.with_suffix(".tmp")
@@ -63,8 +75,8 @@ def persist(db):
     if DB.exists():
         backup = DB.with_suffix(".previous.tmp")
         backup.write_bytes(DB.read_bytes())
-        os.replace(backup, DB.with_suffix(".previous.json"))
-    os.replace(tmp, DB)
+        replace_snapshot(backup, DB.with_suffix(".previous.json"))
+    replace_snapshot(tmp, DB)
 
 
 def note(db, message):
@@ -176,12 +188,28 @@ def process(db, line, historical, now):
 MENU_TIME = re.compile(r"\[INFO\] \[vise-menu\] Time: [^()]+ \(([01]\d|2[0-3]):([0-5]\d)\)")
 
 
+def known_source(db, row):
+    """The loaded revision or a paired overwrite of its original slot directory."""
+    c = db.get("candidate")
+    if not row or not c or not c.get("atRead") or row["directory"] != c["atRead"]["directory"]:
+        return False
+    snap = db["snapshots"].get(row["revision"])
+    if not snap:
+        return False
+    if row == c["atRead"]:
+        return True
+    return (snap.get("slot") == c["slot"] and snap.get("directory") == row["directory"]
+            and snap.get("version") == row["version"]
+            and snap.get("evidence") == "paired submission and observed directory"
+            and int(row["version"][1:]) > int(c["atRead"]["version"][1:]))
+
+
 def clock_event(db, line, change, now):
     """Correlate only consecutive live events. Never infer a slot from a clock."""
     menu = MENU_TIME.fullmatch(line)
     c = db.get("candidate")
     if menu and db["status"] == "matched" and c and c["settled"] and not c["historical"]:
-        if db.get("commit") or db["pendingWrite"] or db["slots"].get(c["slot"]) != c["atRead"]:
+        if db.get("commit") or db["pendingWrite"] or not known_source(db, db["slots"].get(c["slot"])):
             return None
         return dict(start=now, target=int(menu[1])*3600 + int(menu[2])*60,
                     candidate=c, player=db["player"], skip=db["skipWrite"], stage="jump")
@@ -272,7 +300,7 @@ def reconcile(db, current, now):
         # Allow a delayed signal for the direct successor of the loaded manual save.
         loaded = (prev is not None and slot != "SARC0015" and c is not None
                   and c["slot"] == slot and c["settled"] and not c["historical"]
-                  and c["atRead"] == prev and prev["revision"] in db["snapshots"])
+                  and known_source(db, prev))
         db["commit"] = {"slot": slot, "time": now, "window": 60 if fresh or loaded else 4,
                         "row": row, "kit": db["live"].copy()}
     if db.get("commit") and db["pendingWrite"]:
