@@ -19,3 +19,14 @@ foreach ($write in $false,$true) {
         if ((Split-Path -Leaf $dir) -match '^ace17-[a-f0-9]{32}$') { [IO.Directory]::Delete($dir,$false) }
     }
 }
+
+$mock=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'recovery-mock.luau') -Encoding UTF8 -Raw
+$probe=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'recovery.luau') -Encoding UTF8 -Raw
+$runner=Join-Path ([IO.Path]::GetTempPath()) ('ace17-recovery-' + [guid]::NewGuid().ToString('N') + '.luau')
+try {
+    [IO.File]::WriteAllText($runner,$mock.Replace('-- INSERT RECOVERY',$probe),[Text.UTF8Encoding]::new($false))
+    & $Luau $runner
+    if ($LASTEXITCODE) {throw 'Recovery probe test failed'}
+} finally {
+    if (Test-Path -LiteralPath $runner) {Remove-Item -LiteralPath $runner}
+}

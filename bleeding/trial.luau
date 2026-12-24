@@ -11,6 +11,7 @@ local wounds={{region=3,open=1,weight=.10},{region=6,open=1,weight=.05}}
 local both=Ledger.rate(wounds,{})
 local leg=Ledger.rate(wounds,{[3]=true})
 local armed,done=false,false
+local firstTap=nil
 local since=vise.perf.now_ms()
 local baseGeneration,previousStatus,lastMission=nil,nil,nil
 local mode=writer and "one-point" or "observe"
@@ -55,7 +56,13 @@ local function run()
     if done then return end
     if vise.perf.now_ms()-since>90000 then stop("timeout") return end
     if writer and not armed then
-        if not (vise.input.is_down("CTRL") and vise.input.just_pressed("F10")) then return end
+        if not vise.input.just_pressed("F7") then return end
+        local now=vise.perf.now_ms()
+        if not firstTap or now-firstTap>3000 then
+            firstTap=now
+            log("first F7 / repeat within 3 seconds")
+            return
+        end
         armed=true
         log("armed for one point")
     end
@@ -67,6 +74,11 @@ local function run()
         lastMission=s.mission
     end
     local prev=state.previous
+    -- Keep the one-point comparison isolated from unrelated hits or healing.
+    if writer and prev and (s.hp~=prev.hp or s.armor~=prev.armor) then
+        stop("baseline changed")
+        return
+    end
     local nextTime=state.active
     if prev and not s.hold and not prev.hold and s.game>=prev.game and s.game-prev.game<=500 and s.wall-prev.wall<=500 then
         nextTime+=s.game-prev.game
@@ -96,4 +108,4 @@ vise.on_tick(function()
     if not ok then stop("fault "..tostring(err)) end
 end)
 vise.on_unload(function() stop("unload") end)
-log(writer and "ready / CTRL+F10 / free play only" or "ready / no HP writes")
+log(writer and "ready / F7 twice within 3 seconds / free play only" or "ready / no HP writes")

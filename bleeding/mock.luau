@@ -28,7 +28,7 @@ local function test(config)
         native={available=function()return true end,handle_valid=function(p)return p==1 end,call=nativeCall},
         gameui={generation=function()return 1 end},perf={now_ms=function()return wall end},
         story={is_mission_active=function()return config.mission==true end},
-        input={is_down=function(k)return k=="CTRL" and press end,just_pressed=function(k)return k=="F10" and press end},
+        input={just_pressed=function(k)return k=="F7" and press end},
         on_tick=function(f)tick=f end,on_unload=function(f)unload=f end,
         log=function(msg)
             if string.find(msg,"stop=") then assert(not finished) finished=msg end
@@ -38,8 +38,12 @@ local function test(config)
 -- INSERT TRIAL
     end
     for i=1,1700 do
-        press=not config.idle and (i==5 or i==100)
+        press=not config.idle and (i==2 or (not config.single and
+            (if config.late then i==124 else i==5 or i==100 or i==110)))
         wall+=25
+        if i==45 and config.hit then hp-=20 end
+        if i==25 and config.heal then hp+=32 end
+        if i==15 and config.armorChange then armor-=5 end
         if i==6 and config.pause then wall+=3000 else game+=25 end
         tick()
     end
@@ -49,9 +53,14 @@ local function test(config)
 end
 if --[[MODE]] false then
     test({idle=true,count=0,stop="stop=unload"})
+    test({single=true,count=0,stop="stop=unload"})
+    test({late=true,count=0,stop="stop=unload"})
     test({mission=true,count=0,stop="outside test conditions"})
     test({protected=true,count=0,stop="single attempt"})
     test({pause=true,count=0,stop="single attempt"})
+    test({hit=true,count=0,stop="baseline changed"})
+    test({heal=true,count=0,stop="baseline changed"})
+    test({armorChange=true,count=0,stop="baseline changed"})
     test({count=1,stop="requested=1 verified=1 uncertain=0"})
     test({overlap=true,count=1,stop="requested=1 verified=0 uncertain=1"})
     print("PASS one-point adapter, trigger, protection, pause and readback")
