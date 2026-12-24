@@ -8,24 +8,24 @@ Double-click [walkthrough.html](walkthrough.html) for five guided runs and free 
 
 ## Observe offline LMB on Windows
 
-Use Python 3.12+ with the [V1 probe](../README.md) already running. The console needs V1's log events to tell when a load has settled. Double-click [observe.py](observe.py), choose the LMB folder containing `bin` and `data` and keep the console open for up to 15 minutes. Alternatively, run this command from this directory.
+Use Python 3.12+ with the [V1 probe](../README.md) already running. The console needs V1's log events to tell when a load has settled. Double-click [observe.py](observe.py), choose the LMB folder containing `bin` and `data` and wait for `Watching live events`. Alternatively, run this command from this directory.
 
 ```powershell
-python .\observe.py "D:\Example\LarpMoreBetter-0.8.1" --watch 900
+python .\observe.py "D:\Example\LarpMoreBetter-0.8.1"
 ```
 
-Omit `--watch` with a path for one scan. Ctrl+C ends a watch. Use one observer at a time. Inspect `%LOCALAPPDATA%\GTA-ACE-Medical\PROTOTYPE-wipe-me\save-identity-v2.json`. Its sibling `.previous.json` holds the preceding write. Stop the watcher before moving the scratch folder aside for a fresh run. Keep logs and JSON private.
+The observer follows the one running `bin\larp.exe` in that installation until it exits. A wait-only Windows handle ties the watch to that instance. Start the observer again for each new game process. Ctrl+C ends observation early. Use `--once` for a single historical scan. Use one observer at a time. Inspect `%LOCALAPPDATA%\GTA-ACE-Medical\PROTOTYPE-wipe-me\save-identity-v2.json`. Its sibling `.previous.json` holds the preceding write. Stop the watcher before moving the scratch folder aside for a fresh run. Keep logs and JSON private.
 
 1. Check `slots` for committed revisions and `candidate` for the requested slot. Existing saves have no inferred kit. A historical title read cannot prove the current revision was present then.
 2. Establish one baseline on disposable progress. Verify a labelled V1 save, reload it, and confirm the corresponding V1 marker. Stop the observer. Only when the manual choice, candidate and revision agree, adopt the choice explicitly. Substitute the slot, version and V1 label. This example matches the owner's verified B run.
 
 ```powershell
-python .\observe.py "D:\Example\LarpMoreBetter-0.8.1" --confirm SARC0007:v1:save-B --watch 900
+python .\observe.py "D:\Example\LarpMoreBetter-0.8.1" --confirm SARC0007:v1:save-B
 ```
 
 3. Once matched, a V1 spend changes `live` and preserves the snapshot. During observation a single submission paired with a single committed directory change within four seconds can create a snapshot. Keep V1 and V2 counts aligned before spending.
 4. With the watcher running, load a recorded revision. Wait for gameplay and V1 to settle. Inspect the console before pressing any probe keys. Look for the slot, revision and a `Shadow restore` of both counts. The V1 HUD can still say DOUBT. V2 cannot change V1. Unknown revisions should stay on hold with the last counts visible.
-5. Repeat with a different slot or restart while monitoring. Loads already in the log on observer startup are historical. Never rename, delete or overwrite real saves to exercise the demo.
+5. Repeat with a different slot. After restarting the game, start the observer again before manually loading a slot. Reads already in the log at startup are historical. If the observer caught up on an earlier spend and reports a hold with one token while B has two, leave the probe keys alone and reload B. Look for a fresh title read and a restore from one to two after the live marker. Never rename, delete or overwrite real saves to exercise the demo.
 
 ## What counts as evidence
 

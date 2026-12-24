@@ -4,7 +4,9 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import time
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 HOME = Path(os.getenv("LOCALAPPDATA", Path.home())) / "GTA-ACE-Medical" / "PROTOTYPE-wipe-me"
@@ -122,9 +124,10 @@ def process(db, line, historical, now):
                 return
             snap = db["snapshots"].get(row["revision"])
             if not c["historical"] and snap and snap["directory"] == row["directory"]:
+                previous = db["live"]
                 db["live"] = snap["kit"].copy()
                 db["status"] = "matched"
-                note(db, f"Shadow restore {c['slot']} {row['version']} {db['live']}")
+                note(db, f"Shadow restore {c['slot']} {row['version']} from {previous} to {db['live']}")
             else:
                 note(db, f"Settled {c['slot']}. Hold until verified.")
     elif event.startswith("VERDICT "):
@@ -143,7 +146,7 @@ def process(db, line, historical, now):
             expected[m[1]] -= 1
             if expected == {"jason": int(m[2]), "lucia": int(m[3])}:
                 db["live"] = expected
-                note(db, f"Observed spend {expected}")
+                note(db, f"{'Historical' if historical else 'Live'} spend {expected}")
                 return
         hold(db, "Unmatched spend")
     elif event.startswith(("SAVE-MERGED", "SAVE-LOST")):
@@ -211,10 +214,34 @@ def reconcile(db, current, now):
         db.update(pendingWrite=None, commit=None)
 
 
+@contextmanager
+def follow_game(root):
+    """Hold one wait-only handle for this LMB instance, even if its PID is later reused."""
+    import _winapi as win
+
+    exe = root / "bin" / "larp.exe"
+    lookup = ("Get-Process -Name larp -ErrorAction SilentlyContinue | "
+              "Where-Object { $_.Path -eq $env:ACE_LMB_EXE } | "
+              "Select-Object -ExpandProperty Id")
+    ids = subprocess.check_output(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", lookup],
+        env={**os.environ, "ACE_LMB_EXE": str(exe)},
+        creationflags=subprocess.CREATE_NO_WINDOW, text=True,
+    ).split()
+    if len(ids) != 1:
+        raise SystemExit("Start one game from the selected folder or use --once.")
+    handle = win.OpenProcess(win.SYNCHRONIZE, False, int(ids[0]))
+    try:
+        print(f"Watching larp.exe PID {ids[0]} until game exit", flush=True)
+        yield lambda: win.WaitForSingleObject(handle, 0) == win.WAIT_OBJECT_0
+    finally:
+        win.CloseHandle(handle)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, nargs="?", help="LMB directory containing bin and data")
-    parser.add_argument("--watch", type=int, default=0, help="seconds to follow")
+    parser.add_argument("--once", action="store_true", help="scan once instead of following the running game")
     parser.add_argument("--confirm", help="once only, adopt owner-verified V1 choice e.g. SARC0007:v1:save-B")
     args = parser.parse_args()
     if not args.root:
@@ -223,10 +250,14 @@ def main():
         if not folder:
             return
         args.root = Path(folder)
-        args.watch = args.watch or 900
     root = args.root.resolve()
     if HOME.resolve().is_relative_to(root):
         raise SystemExit("Output must be outside LMB.")
+    with (nullcontext(None) if args.once else follow_game(root)) as exited:
+        observe(root, args, exited)
+
+
+def observe(root, args, exited):
     HOME.mkdir(parents=True, exist_ok=True)
     lock = (HOME / "observer.lock").open("a+b")
     if os.name == "nt":
@@ -239,9 +270,11 @@ def main():
     if db["schema"] != 2 or db["provider"] != profile:
         raise SystemExit("Different schema or provider. Existing JSON left intact.")
     log = root / "bin" / "vise.log"
-    end = time.monotonic() + args.watch
     first = True
     while True:
+        if exited and exited():
+            print("Game exited. Observer stopped.", flush=True)
+            break
         now = time.monotonic()
         try:
             p, current = inventory(root)
@@ -263,13 +296,14 @@ def main():
                 pos = offset + len(chunk)
                 f.seek(max(0, pos - 256))
                 next_cursor = dict(file=stamp(log), offset=pos, tail=tag(f.read(min(pos, 256))))
-        except FileNotFoundError:
-            if now >= end:
+        except (FileNotFoundError, PermissionError):
+            if args.once:
                 raise
             time.sleep(.5)
             continue
         # The first pass can reconstruct evidence, never pair old events to today's files.
         if first:
+            note(db, "Historical scan" if args.once else "Starting observer. Catching up on historical events.")
             db["commit"] = None
             db["pendingWrite"] = None
             if db["slots"] != current:
@@ -300,9 +334,11 @@ def main():
             if dirty:
                 active = (db["candidate"] or {}).get("slot", "unknown")
                 print(f"{len(current)} slots | {active} | {db['status']} | {db['live']} | {len(db['snapshots'])} snapshots", flush=True)
-        first = False
-        if now >= end:
+        if args.once:
             break
+        if first:
+            print("Watching live events", flush=True)
+        first = False
         time.sleep(.4)
 
 
