@@ -8,10 +8,10 @@ import subprocess
 import time
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
+from records import SLOT, StorageError, earlier_records, open_records, recovery_target
 
 HOME = Path(os.getenv("LOCALAPPDATA", Path.home())) / "GTA-ACE-Medical" / "PROTOTYPE-wipe-me"
 DB = HOME / "save-identity-v2.json"
-SLOT = r"SARC00(?:0[0-9]|1[0-5])"
 READ = re.compile(r"save blob: (" + SLOT + r") read by the title \(read_(?:async|blobs), .*?, (new generation|same load)$")
 
 
@@ -27,7 +27,7 @@ def stamp(path):
     return tag((info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", 0)))
 
 
-def inventory(root):
+def inventory(root, dates=None):
     # Exact active layout only. Skip backups, deleted containers and vN.new.
     providers = [p for p in (root / "data").glob("*/saves/*/*")
                  if p.is_dir() and any(re.fullmatch(SLOT + r"~[0-9a-f]+", x.name)
@@ -48,6 +48,8 @@ def inventory(root):
         if not versions:
             continue
         v = max(versions, key=lambda x: int(x.name[1:]))
+        if dates is not None:
+            dates[slot] = time.strftime("%Y-%m-%d   %H:%M", time.localtime(v.stat().st_mtime))
         index[slot] = {"version": v.name, "directory": stamp(folder),
                        "revision": tag((stamp(v), v.name, v.stat().st_mtime_ns))}
     return stamp(provider), index
@@ -65,14 +67,19 @@ def replace_snapshot(source, target):
             time.sleep(min(.025 * 2**attempt, .4))
 
 
-def persist(db):
+def persist(db, protect_backup=False):
     # One local writer, one atomic replacement and one previous good generation.
     tmp = DB.with_suffix(".tmp")
     with tmp.open("w", encoding="utf8") as out:
         json.dump(db, out, indent=2)
         out.flush()
         os.fsync(out.fileno())
-    if DB.exists():
+    if DB.exists() and protect_backup:
+        with DB.with_suffix(f".invalid-{time.time_ns()}.json").open("xb") as saved:
+            saved.write(DB.read_bytes())
+            saved.flush()
+            os.fsync(saved.fileno())
+    elif DB.exists():
         backup = DB.with_suffix(".previous.tmp")
         backup.write_bytes(DB.read_bytes())
         replace_snapshot(backup, DB.with_suffix(".previous.json"))
@@ -90,6 +97,33 @@ def remember(db, row, slot, tokens, evidence):
         raise SystemExit("Existing snapshot protected. No replacement.")
     db["snapshots"][key] = dict(row, slot=slot, kit=tokens, evidence=evidence)
     note(db, f"Recorded {slot} {row['version']} {tokens} ({evidence})")
+
+
+def apply_choice(db, candidate, player, choice):
+    # Use object identity so even another load of the same slot invalidates a dialog.
+    if not candidate or recovery_target(db) is not candidate or db["player"] != player:
+        return False
+    slot, row = candidate["slot"], candidate["atRead"]
+    if choice == "defer":
+        candidate["dismissed"] = True
+        note(db, f"Recovery deferred for {slot}. No tokens active.")
+        return True
+    if choice == "initialize":
+        kit = {"jason": 4, "lucia": 4}
+        evidence = "player confirmed new record"
+    else:
+        source = next((s for s in earlier_records(db, candidate) if s["revision"] == choice), None)
+        if not source:
+            return False
+        kit = source["kit"].copy()
+        evidence = "player confirmed earlier revision"
+    remember(db, row, slot, kit, evidence)
+    record = db["snapshots"][row["revision"]]
+    record["confirmedBy"] = player
+    if choice != "initialize":
+        record["sourceRevision"] = choice
+    db.update(live=kit.copy(), status="matched", confirmedChoice=None)
+    return True
 
 
 def hold(db, reason):
@@ -126,6 +160,8 @@ def process(db, line, historical, now):
     elif event.startswith(("READY ", "SWITCH ", "SETTLED ")):
         if event.startswith("SWITCH "):
             db.update(commit=None, pendingWrite=None)
+            if c and db["status"] == "hold":
+                hold(db, "Player changed during identification. Reload to retry.")
         who = event.split()[1].split(">")[-1]
         db["player"] = who if who in ("jason", "lucia") else None
         if not db["player"]:
@@ -137,11 +173,14 @@ def process(db, line, historical, now):
                 hold(db, "Revision unavailable or changed during load")
                 return
             snap = db["snapshots"].get(row["revision"])
-            if not c["historical"] and snap and snap["directory"] == row["directory"]:
+            if (not c["historical"] and snap and snap["directory"] == row["directory"]
+                    and snap["version"] == row["version"]):
                 previous = db["live"]
                 db["live"] = snap["kit"].copy()
                 db["status"] = "matched"
                 note(db, f"Shadow restore {c['slot']} {row['version']} from {previous} to {db['live']}")
+            elif recovery_target(db):
+                note(db, f"Recovery available for {c['slot']} {row['version']}. No tokens active.")
             else:
                 note(db, f"Settled {c['slot']}. Hold until verified.")
     elif event.startswith("VERDICT "):
@@ -252,6 +291,9 @@ def process_batch(db, lines, current, historical, now, change):
     for line in lines:
         if continuous:
             change = clock_event(db, line, change, now)
+        c = db.get("candidate")
+        if c and not c["settled"] and current.get(c["slot"]) != c["atRead"]:
+            hold(db, "Revision changed before settlement")
         if change and change["stage"] == "settle":
             hold(db, "VISE time change pending settlement")
         else:
@@ -275,7 +317,9 @@ def reconcile(db, current, now):
         else:
             note(db, f"Observed {s} {row['version']}")
     c = db["candidate"]
-    if c and c["slot"] in missing:
+    if c and db["status"] == "hold" and current.get(c["slot"]) != c["atRead"]:
+        hold(db, "Recovery target changed. Reload to retry.")
+    elif c and c["slot"] in missing:
         hold(db, "Source removed or moved")
     pending = db["pendingWrite"]
     if pending and now - pending["time"] > 4:
@@ -359,6 +403,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, nargs="?", help="LMB directory containing bin and data")
     parser.add_argument("--once", action="store_true", help="scan once instead of following the running game")
+    parser.add_argument("--no-ui", action="store_true", help="leave unbound saves on hold without a window")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--confirm", help="once only, adopt owner-verified V1 choice e.g. SARC0007:v1:save-B")
     action.add_argument("--spend-token", nargs=2, metavar=("PLAYER", "CURRENT_COUNT"),
@@ -376,22 +421,44 @@ def main():
     root = args.root.resolve()
     if HOME.resolve().is_relative_to(root):
         raise SystemExit("Output must be outside LMB.")
-    with (nullcontext(None) if args.once else follow_game(root)) as exited:
-        observe(root, args, exited)
+    panel = None
+    if not args.once and not args.no_ui:
+        from recovery_ui import RecoveryPanel
+        panel = RecoveryPanel()
+    try:
+        with (nullcontext(None) if args.once else follow_game(root)) as exited:
+            observe(root, args, exited, panel)
+    except (StorageError, OSError) as exc:
+        if panel:
+            panel.error(str(exc) if isinstance(exc, StorageError) else "Storage unavailable. Check file access.")
+        raise SystemExit(str(exc)) from exc
 
 
-def observe(root, args, exited):
+def observe(root, args, exited, panel=None):
     HOME.mkdir(parents=True, exist_ok=True)
-    lock = (HOME / "observer.lock").open("a+b")
-    if os.name == "nt":
-        import msvcrt
-        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+    with (HOME / "observer.lock").open("a+b") as lock:
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        watch(root, args, exited, panel)
+
+
+def record_stamp():
+    try:
+        info = DB.stat()
+    except FileNotFoundError:
+        return None
+    return info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def watch(root, args, exited, panel):
     profile, current = inventory(root)
-    db = json.loads(DB.read_text(encoding="utf8")) if DB.exists() else {
-        "schema": 2, "provider": profile, "slots": current, "snapshots": {}, "live": None,
-        "trace": [], "cursor": None, "player": None, "started": False, "skipWrite": False}
-    if db["schema"] != 2 or db["provider"] != profile:
-        raise SystemExit("Different schema or provider. Existing JSON left intact.")
+    expected = record_stamp()
+    db, reset, protect_backup = open_records(DB, profile, current)
+    if reset:
+        hold(db, reset)
+    elif db["status"] == "hold" and db["candidate"]:
+        db["candidate"]["historical"] = True
     log = root / "bin" / "vise.log"
     first = True
     change = None
@@ -401,7 +468,8 @@ def observe(root, args, exited):
             break
         now = time.monotonic()
         try:
-            p, current = inventory(root)
+            dates = {}
+            p, current = inventory(root, dates)
             if p != profile:
                 raise SystemExit("Provider changed.")
             with log.open("rb") as f:
@@ -423,6 +491,8 @@ def observe(root, args, exited):
                 next_cursor = dict(file=stamp(log), offset=pos, tail=tag(f.read(min(pos, 256))))
         except (FileNotFoundError, PermissionError):
             change = None
+            if panel:
+                panel.cancel()
             if args.once:
                 raise
             time.sleep(.5)
@@ -445,6 +515,11 @@ def observe(root, args, exited):
         waiting = bool(db.get("commit") or db["pendingWrite"])
         change = process_batch(db, lines, current, first, now, change)
         db["cursor"] = next_cursor
+        choice = panel.take() if panel else None
+        applied = False
+        if choice and not first and not rotated and not exited():
+            applied = apply_choice(db, *choice)
+            dirty |= applied
         if first and args.spend_token:
             if exited():
                 return
@@ -460,16 +535,25 @@ def observe(root, args, exited):
             db.update(live=picked["kit"].copy(), status="matched", confirmedChoice=None)
             args.confirm = None
         if dirty or (waiting and not db.get("commit") and not db["pendingWrite"]):
-            persist(db)
+            if record_stamp() != expected:
+                raise StorageError("The JSON changed outside V2. Check it before restarting the observer.")
+            persist(db, protect_backup)
+            expected = record_stamp()
+            protect_backup = False
             if dirty:
                 active = (db["candidate"] or {}).get("slot", "unknown")
-                print(f"{len(current)} slots | {active} | {db['status']} | {db['live']} | {len(db['snapshots'])} snapshots", flush=True)
+                kit = db["live"] if db["status"] == "matched" else "inactive"
+                print(f"{len(current)} slots | {active} | {db['status']} | {kit} | {len(db['snapshots'])} snapshots", flush=True)
         if args.once:
             break
         if first:
             print("Watching live events", flush=True)
         first = False
-        time.sleep(.4)
+        if panel:
+            panel.sync(db, dates, choice, applied)
+            panel.wait(.4)
+        else:
+            time.sleep(.4)
 
 
 if __name__ == "__main__":
