@@ -50,6 +50,8 @@ V2 drew 323 pieces on opening and peaked at 339 during the two-dressing trial. T
 
 [The V4 trial](https://github.com/VyMajoris/gta-ace-medical/issues/20#issuecomment-8015527261) confirmed the keyboard refund in History at 4K. History kept draining simulated HP. At 9 HP, restarting a 12-second dressing ran out of time and returned the item once at zero. Exit History before resetting. F6 alternates fresh cases with and without an arm tourniquet. A brief speed increase while open needs player context. In a separate live pause trial the dressing took 12.000 active seconds across three skipped gaps (12.286, 16.018 and 2.018 s). The trace cannot distinguish manual pauses from other gaps. Simulated HP fell from 155 to 140, exactly 15 lost. The arm used one dressing. Three remained and the leg kept bleeding at 0.417 HP/s.
 
+In the first live medication attempt the owner reported a warning, but the trace recorded Enter on Field and a completed 12-second dressing under a tourniquet. Subsequent F6 resets ended on Left arm / Field with the tourniquet fitted. No tab change or warning was logged in that sequence. A simulated keyboard replay reached Morphine with Q once or E twice from Dressings. Look for `tab=3 row=1` and `warning back delay=true repeat=false` before counting a live warning. The trace cannot explain the missing tab input.
+
 V4 settles care after checking competing kit focus and direct cancellation. With 475 ms left and a 500 ms frame, an offline replay of V3 spent the item. V4 refunded it once and retained the bleeding cost. Simulated controller navigation, held-key release, stalls and resets passed with the bundled kit. Test host signals in LMB independently.
 
 ## Repeat a live observation
