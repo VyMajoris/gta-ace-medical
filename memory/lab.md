@@ -106,7 +106,9 @@ Marker retention failed. Committing held records 30–33 pushed 7 out of the 24-
 
 **New record passed live.** With V2 watching the current game, the owner reloaded the 13:17 manual save and confirmed a new record in Field Care. V2 held spending until confirmation, then matched SARC0008 v1 at J4/L4 with Lucia as the confirming protagonist. The first subsequent autosave, SARC0015 v751, recorded J4/L4 separately. The snapshot count rose from 114 to 116. All eleven manual revision identifiers stayed unchanged.
 
-**Next live check.** Verify V2 is watching this game session. When safe to discard unsaved progress, load the 14:59 manual revision SARC0009 v2. In the separate Windows window **Field Care / Medical record recovery**, review the earlier record and confirm restoration only from SARC0009 v1 at J4/L2. Use Alt+Tab if GTA covers the window. Verify both records and the source link before loading 15:27 for automatic J4/L1 restoration. No manual writes or V1 keys. An unidentifiable save stays on hold. For a new campaign, establish and load a distinct revision first. The companion handles simulated tokens only.
+**Earlier record restored live.** Autosave v753 held J4/L4. Loading the 14:59 manual save suspended spending until the owner confirmed the earlier record in Field Care. The external JSON matched SARC0009 v2 at J4/L2 and recorded Lucia's confirmation. Its `sourceRevision` references the separate v1 snapshot from the same directory, which still holds J4/L2 and its original save evidence. The first subsequent autosave, v754, recorded J4/L2. All eleven manual revision identifiers stayed unchanged.
+
+**Next live check.** Verify V2 is watching the current game. When safe to discard unsaved progress, load the 15:27 manual save and wait ten seconds without V1 keys or manual writes. Expect SARC0010 v2 to restore J4/L1 automatically without a Field Care prompt. Verify that both SARC0009 records still hold J4/L2. An unidentifiable save stays on hold. For a new campaign, establish and load a distinct revision first. The external Windows companion handles simulated tokens only.
 
 ## Bleeding controls
 
