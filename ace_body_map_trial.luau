@@ -381,12 +381,27 @@ function screen:_closed()
     release=true nextCheck=tickTime+1250
     trace(fmt("closed %s peak=%d",reason or "focus lost",peak))
 end
+-- Defer settlement until the kit has handled any incoming focus event.
+-- Consume each interval once, even if a close skips the screen update.
+local elapsedCare=0
+local function settle()
+    local dt=elapsedCare
+    elapsedCare=0
+    if s and dt>0 then advance(dt) end
+end
 function screen:update()
-    if skipFirst then skipFirst=false event() return true end
+    if skipFirst then skipFirst=false event() settle() return true end
     if locked then reason="draw fault" return false end
     if blocked then event() return true end
     if raw.just_pressed("LMB") then trace("mouse press ignored / no pointer") end
-    return handle(event())
+    local action=event()
+    if action=="back" and job and not history and not prompt then
+        cancel("back")
+        settle()
+        return true
+    end
+    settle()
+    return handle(action)
 end
 function screen:draw()
     local ok,err=pcall(draw)
@@ -399,6 +414,7 @@ local function close(why)
     if UI.is_open(screen) then reason=why UI.unfocus(screen) end
 end
 local function forget(why)
+    elapsedCare=0
     close(why)
     if s then trace("discard "..why) end
     previous,actor,s,generation=nil,nil,nil,nil
@@ -445,12 +461,14 @@ local function sampleWorld()
         end
         if job and (moving or armed or lost) then cancel("movement, combat or HP loss") end
     end
-    if s and not blocked then advance(dt/1000) end
+    elapsedCare=if s and not blocked then dt/1000 else 0
+    return true
+end
+local function reportProgress()
     if s and UI.is_open(screen) and s.t>=sample then
         sample=math.floor(s.t)+1
         trace(fmt("rate=%.3f remaining=%.2f history=%s sprites=%d",rate(),job and job.finish-s.t or 0,tostring(history~=nil),peak))
     end
-    return true
 end
 local last=vise.perf.now_ms()
 local ready,wasToggle=false,false
@@ -487,6 +505,8 @@ local function tick()
             if held then I.block_game() else release=false trace("input released") end
         end
     end
+    settle()
+    reportProgress()
 end
 vise.on_tick(function()
     local ok,err=pcall(tick)
@@ -501,4 +521,4 @@ vise.on_unload(function()
     if lastPicture then pcall(vise.gameui.picture_release,lastPicture) end
     trace("unloaded")
 end)
-vise.log("ACE20 v3 ready / "..KEY.." or "..table.concat(PAD,"+").." / simulated only")
+vise.log("ACE20 v4 ready / "..KEY.." or "..table.concat(PAD,"+").." / simulated only")
