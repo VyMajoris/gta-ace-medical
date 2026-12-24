@@ -1,6 +1,6 @@
 # Medical animations
 
-Throwaway prototype. Can the character visibly treat themselves with our own movements? There are two: a **seven-second left-arm tourniquet** and a **twelve-second left-forearm bandage**. **The tourniquet plays in the game while the player walks, facing forward, and the hand meets the arm. The bandage has not been tried in the game.**
+Throwaway prototype. Can the character visibly treat themselves with our own movements? There are two: a **seven-second left-arm tourniquet** and a **twelve-second left-forearm bandage**. **The tourniquet plays in the game while the player walks, facing forward, and the hand meets the arm. The bandage movement also works in the game, but its model is a poor [placeholder](../medical-props/README.md#to-do-replace-the-bandage-model).**
 
 - `tourniquet_left_arm.py` holds the movement. The right palm follows a path given relative to the left arm, and both arms are solved from the real bone lengths. The movement is original.
 - `bandage_left_forearm.py` holds the bandage movement, `search_bandage.py` found its arm position and path, and `carry_bandage.py` works out where its models sit.
@@ -30,6 +30,8 @@ Put the `.zcd` in `mods/stream/addon` and the script in VISE's `scripts` folder.
 
 - **F3** applies our tourniquet. F3 again stops it. Stopping before 5.7 seconds removes the tourniquet; after that it stays on. With one on, F3 takes it off.
 - **F11** wraps our bandage. It works the same way, and stays on after 9.9 seconds. Both items can be worn at once, but starting one stops the other part way.
+- **A held weapon is put away first**, for all three keys, and the animation starts once the hands are empty. Drawing one part way stops the treatment. The owner saw the pistol stay in her right hand during the bandage, which looked broken. `WEAPON::_HIDE_PED_EQUIPPED_WEAPONS` (`h,i32,b->`, with 2 and false) fixed it: in two runs her hands were empty after 0.5 and 0.6 seconds. The owner says it works while aiming and while shooting with one hand, and that trying to aim or shoot during the bandage does nothing, as intended. Tell an armed hand by `_IS_PED_HOLDING_WEAPON_AT_ATTACH_POINT` with 0, not by the weapon's name: empty hands read as `weaponspec_unarmed_default` (`5595784F`), and switching to `weapon_unarmed` did nothing.
+- **In any vehicle, including a motorbike, it refuses** and asks the player to get out first. That is this test's own rule, not a limit found in the game.
 - **F1** plays four of the game's own clips in turn: injection, med kit from a pocket, opening a med kit, and a med kit in a fight.
 
 Lines in `vise.log` start with `ACEAN`. Shortly after each step, ours logs how far each visible model is from the middle of the left arm. An earlier version logged the right knuckles instead. The first game test gave 9.8 to 10.2 cm from the pull to the end, in four runs. The plan predicted 11 to 13 on the male skeleton. Each clip also logs how far the player moved, and how much of that was backwards.
@@ -75,4 +77,4 @@ The causes come from the clip file, the skeleton and the filter's bone list. The
 
 ## Still to check in the game
 
-The whole bandage: size over sleeves and bare arms, whether the over-and-under movement reads well, and whether the parts appear at the right moments. The rebuilt tourniquet `.zcd`. Running and sharp turns during each clip. Both protagonists. Crouching and a drawn weapon. Stiffness, especially fingers. The tourniquet: the male body's grip, and that it leaves on every kind of stop. So far only taking off a finished one has been tried.
+The bandage on the male body and on a bare arm, and starting with empty hands right after loading the current script. The owner says it works while sprinting, crouched and jumping on the female body; the log has one full run over 63.8 m with no backward steps, and early stops removed every piece. Its [model needs replacing](../medical-props/README.md#to-do-replace-the-bandage-model). The rebuilt tourniquet `.zcd`. Running, crouching and sharp turns with the tourniquet. Both protagonists. Stiffness, especially fingers. The tourniquet: the male body's grip, and that it leaves on every kind of stop. So far only taking off a finished one has been tried.

@@ -1,6 +1,7 @@
 -- THROWAWAY ANIMATION TEST / VISE 0.9.8 / offline 1.0.2.1
 -- F3 applies our tourniquet to the left arm. F11 wraps our bandage round the left forearm.
 -- The same key again stops it, or takes a finished one off. F1 plays the game's own medical clips in turn.
+-- A held weapon is put away first, and drawing one stops the treatment. Ammo and inventory are not touched.
 -- Nothing happens before the first press. No HP, inventory or save writes. The only objects are our models.
 -- Do not run it beside ace_tourniquet_test.luau: both would claim the same object.
 
@@ -266,6 +267,13 @@ local function putOut(item, ped, who)
     end
 end
 
+-- A held weapon stays in the right hand through the clip, so it is put away first. This takes about 0.6 s.
+-- Do not judge by the current weapon's name: empty hands read weaponspec_unarmed_default (5595784F) in 1.0.2.1, not weapon_unarmed.
+local RIGHT_HAND, GIVE_UP = 0, 3 -- WEAPON_ATTACH_POINT_HAND_PRIMARY, seconds
+local function armed(ped)
+    return native("WEAPON::_IS_PED_HOLDING_WEAPON_AT_ATTACH_POINT", "h,i32->b", ped, RIGHT_HAND) == true
+end
+
 local now, nextStock = nil, 1
 
 local function finish(why, quiet)
@@ -273,11 +281,22 @@ local function finish(why, quiet)
     if not run then return end
     now = nil
     if run.what.pieces and (run.t or 0) < run.what.secured then takeOff(run.what) end
-    if native("ENTITY::DOES_ENTITY_EXIST", "h->b", run.ped) == true then
+    if run.asked and native("ENTITY::DOES_ENTITY_EXIST", "h->b", run.ped) == true then
         anim("stop", run.ped, run.dict, run.what.clip, 1 / BLEND) -- a rate, not seconds
     end
     if run.t then log(string.format("moved %.1f m during %s, %.1f m of it backwards", run.moved, run.what.name, run.back)) end
     if quiet then log(why) else tell(why) end
+end
+
+local function play(run)
+    local what = run.what
+    run.asked = true
+    if what.pieces then putOut(what, run.ped, run.who) end
+    local r = anim("play", run.ped, run.dict, what.clip,
+        {secondary_flags = BESIDE_WALKING, filter = ARMS_ONLY,
+            loop = false, blend_in = BLEND, blend_out = BLEND, timeout = START_WAIT})
+    log("asked for " .. what.name .. " / body " .. run.who .. " / " .. tostring(r and r.status))
+    if not r or r.status == "unavailable" then finish(what.name .. " could not be played.") end
 end
 
 local function start(what)
@@ -295,13 +314,13 @@ local function start(what)
             else what.name .. " was not found in the game.")
         return
     end
-    now = {what = what, dict = dict, ped = ped, waited = 0, t = nil, step = 0, missed = 0, moved = 0, back = 0}
-    if what.pieces then putOut(what, ped, who) end
-    local r = anim("play", ped, dict, what.clip,
-        {secondary_flags = BESIDE_WALKING, filter = ARMS_ONLY,
-            loop = false, blend_in = BLEND, blend_out = BLEND, timeout = START_WAIT})
-    log("asked for " .. what.name .. " / body " .. who .. " / " .. tostring(r and r.status))
-    if not r or r.status == "unavailable" then finish(what.name .. " could not be played.") end
+    now = {what = what, who = who, dict = dict, ped = ped, asked = false, waited = 0, t = nil, step = 0, missed = 0, moved = 0, back = 0}
+    if armed(ped) then
+        log("putting the weapon away")
+        native("WEAPON::_HIDE_PED_EQUIPPED_WEAPONS", "h,i32,b->", ped, 2, false)
+    else
+        play(now)
+    end
 end
 
 vise.on_tick(function(dt)
@@ -330,6 +349,18 @@ vise.on_tick(function(dt)
     if not run then return end
     if player() ~= run.ped then finish("Animation stopped. The character changed.") return end
     if inVehicle(run.ped) then finish("Animation stopped. You are in a vehicle.") return end
+    if not run.asked then
+        run.waited += dt
+        if not armed(run.ped) then
+            log(string.format("hands empty after %.1f s", run.waited))
+            run.waited = 0
+            play(run)
+        elseif run.waited > GIVE_UP then
+            finish("Put your weapon away first.")
+        end
+        return
+    end
+    if armed(run.ped) then finish("Animation stopped. You drew a weapon.") return end
     local playing = anim("is_playing", run.ped, run.dict, run.what.clip) == true
     if not run.t then
         run.waited += dt
@@ -378,4 +409,4 @@ vise.on_unload(function(reason)
         end
     end
 end)
-log("ready / bandage version / F3 tourniquet / F11 bandage / F1 game clips")
+log("ready / weapon fix / F3 tourniquet / F11 bandage / F1 game clips")
