@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'">
+<title>Field care • Blind review</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0b131a;color:#eff6f5;font:16px/1.5 system-ui;margin:0}
+main{max-width:1060px;margin:auto;padding:5vh 4vw 12vh}
+header{display:flex;justify-content:space-between;align-items:center;gap:1em;border-bottom:1px solid #344854;padding-bottom:18px;color:#7ae5c9;font-size:13px;letter-spacing:2px;font-weight:700}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.12;margin:36px 0 10px;letter-spacing:-1px}
+h2{font-size:20px;margin:26px 0 4px}
+p{color:#bbccd4;max-width:74ch;margin:8px 0 18px}
+.card,details{background:#15232c;padding:18px;border:1px solid #2f4651;border-radius:9px;margin:12px 0}
+button,select,input::file-selector-button{border:1px solid #45606b;border-radius:6px;padding:10px 14px;background:#192e39;color:inherit;font:inherit;cursor:pointer}
+button{background:#69e5c6;color:#102525;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ffc458}
+input{font:inherit;max-width:100%}input::file-selector-button{margin-right:12px;color:#86fbdc}
+label{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6em;padding:13px 0;border-top:1px solid #344854}
+small,#status{color:#ffc458;font-size:14px}
+summary{cursor:pointer;font-weight:650;color:#92efd7}
+.scroll{overflow:auto}table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%;font-size:14px;white-space:nowrap}
+th,td{padding:9px 10px;border-bottom:1px solid #344854;text-align:right}th{color:#9bb4c2;font-weight:500}th:first-child,td:first-child{text-align:left}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><span>✚ FIELD CARE</span><span>BLIND REVIEW · 03</span></header>
+<h1>Which limb took the hit?</h1>
+<p>Use an independent view of the impact. Choose the protagonist’s side. If the impact is hidden or uncertain, record that. A planned target cannot establish where the hit landed.</p>
+<div class="card"><input aria-label="Open a local V3 log" type="file" id="file" accept=".log,.txt">
+<p id="status" role="status">Choose a V3 log. Only this page reads it.</p></div>
+<section id="observations" hidden>
+<h2>Record what you saw</h2>
+<p>Match the session, segment and attempt to your notes. Label a burst even if the health bar dropped only once. Use Fall for a landing after a shot. No prediction appears until all rows have a label.</p>
+<div id="choices"></div>
+<button id="reveal" disabled>Lock observations and compare</button>
+</section>
+<section id="report" hidden>
+<h2>Comparison by region</h2>
+<p>Only one isolated HP drop with a fresh, unopposed region within 100 ms either side can score a match or disagreement. Obscured views, bursts, falls and no-impact controls stay separate.</p>
+<div id="counts" class="scroll"></div>
+<h2>Evidence by attempt</h2>
+<p>Times start at the first F8. Expand a row to inspect every recorded HP, armor and bone change. A stale tag can appear in the readings while the candidate stays unknown.</p>
+<div id="rows"></div>
+<button id="save">Export comparison</button>
+<p>Only the comparison and relative readings are included. Check the file before sharing. Reload the page for another session.</p>
+</section>
+</main>
+<script src="./limb.js"></script>
+<script>
+"use strict";
+const get=id=>document.getElementById(id);
+const title=v=>v[0].toUpperCase()+v.slice(1).replaceAll("-"," ");
+function element(parent,tag,content) {
+  const el=document.createElement(tag);
+  if(content!=null) el.textContent=content;
+  parent.append(el);
+  return el;
+}
+function table(parent,columns,data) {
+  const table=element(parent,"table");
+  const headers=element(element(table,"thead"),"tr");
+  for(const col of columns) element(headers,"th",col);
+  const body=element(table,"tbody");
+  for(const values of data) {
+    const tr=element(body,"tr");
+    for(const value of values) element(tr,"td",value??"—");
+  }
+}
+const nameOf=r=>"Run "+r.run+" · S"+r.segment+" · Attempt "+r.attempt;
+let recording,selectors=[],output;
+get("file").onchange=async function(){
+  const file=this.files[0];
+  if(!file) return;
+  this.disabled=true;
+  get("choices").replaceChildren();
+  get("observations").hidden=true;
+  get("reveal").disabled=true;
+  get("status").textContent="Reading local capture…";
+  try {
+    recording=Limbs.parse(await file.text());
+    const {trials,skipped,rejected}=recording;
+    get("status").textContent=trials.length+" attempts · "+skipped+" older runs skipped · "+rejected+" invalid or unmatched rows"+
+      (trials.length?"":" · Check for ACE-START v3 and paired F8 markers.");
+    selectors=trials.map(t=>{
+      const label=element(get("choices"),"label",nameOf(t)+" · "+(t.problem?"incomplete":((t.end-t.start)/1000).toFixed(2)+" s"));
+      const select=element(label,"select");
+      select.add(new Option("Choose observation",""));
+      for(const key of Limbs.labels) select.add(new Option(title(key),key));
+      select.onchange=()=>get("reveal").disabled=selectors.some(s=>!s.value);
+      return select;
+    });
+    get("observations").hidden=!trials.length;
+  } catch { get("status").textContent="Cannot read this capture. Choose a V3 text log."; }
+  finally {this.disabled=false;}
+};
+get("reveal").onclick=()=>{
+  if(!selectors.length||selectors.some(s=>!s.value)) return;
+  const attempts=recording.trials.map((t,i)=>Limbs.compare(t,selectors[i].value));
+  const totals=Limbs.summarize(attempts);
+  output={format:"ace-limb-v3",windowMs:100,ignoredRuns:recording.skipped,rejected:recording.rejected,totals,attempts};
+  get("file").disabled=true;
+  get("observations").hidden=true;
+  get("report").hidden=false;
+  table(get("counts"),["Observed",...Limbs.outcomes.map(title)],totals.map(t=>[title(t.region),...Limbs.outcomes.map(k=>t[k])]));
+  for(const row of attempts){
+    const d=element(get("rows"),"details");
+    element(d,"summary",nameOf(row)+" · "+title(row.observed)+" → "+(row.candidate?title(row.candidate):"Unknown")+" · "+title(row.verdict));
+    element(d,"p",row.reason+" · "+row.hpLost+" HP lost · "+row.armorLost+" armor lost");
+    const div=element(d,"div");div.className="scroll";
+    table(div,["ms","HP","Δ HP","Armor","Δ armor","Bone","Region","State","Age ms","Tick ms"],
+      row.events.map(e=>[e.ms,e.hp,e.deltaHP,e.armor,e.deltaArmor,e.bone,e.region,e.status,e.age<0?null:e.age,e.gap]));
+  }
+  recording=null;
+  get("report").scrollIntoView();
+};
+get("save").onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(output,null,2)],{type:"application/json"}));
+  a.download="limb-comparison.json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+</script>
+</body></html>

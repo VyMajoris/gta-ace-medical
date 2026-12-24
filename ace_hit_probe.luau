@@ -2,16 +2,33 @@
 -- Can a change of last damage bone and context identify a fresh hit?
 -- Observe only. Never clear damage flags, modify the player or touch a save.
 local native = vise.native
-local cases = {"free", "crash", "fall", "vehicle-strike", "after-shot",
-    "left-arm", "right-leg", "repeat", "burst", "melee", "armor", "healing", "idle"}
-local trial, mark, epoch, frame = 1, 0, 0, 0
+local mark, epoch, frame = 0, 0, 0
 local visible, painted, announced = true, false, false
 local lastActor, actorNumber = nil, 0
-local previous, lost, lastLoss, lastBoneChange, lastLogged
+local previous, lost, lastBoneChange, lastLogged
 local lines = {"Waiting for protagonist"}
-local recent = {}
+
 local errors = {}
 local start = vise.perf.now_ms()
+
+-- Some LMB display paths do not invoke on_hud. Give F8 visible feedback
+-- through the bundled sprite renderer without opening a focusable menu.
+local hasKit,kit=pcall(require,"ui_kit_draw")
+local noticeUntil,notice,shown=10000,"F8   Begin blind observation",false
+local function showMarker(ms)
+    if not visible or painted or not hasKit or ms>noticeUntil then return end
+    kit.begin_frame()
+    if kit.backend()=="game" then
+        local x=(kit.width()-370)/2
+        kit.rect(x,60,370,44,{11,19,26,.96})
+        kit.text(notice,x+14,70,{size=21,face="bold",color={100,231,200,1},max_width=344,capline=true})
+        if not shown and kit.count()>1 then
+            shown=true
+            vise.log("ACE-HUD sprite marker active")
+        end
+    end
+    kit.end_frame()
+end
 
 local function read(name, sig, ...)
     local ok, value, y, z = pcall(native.call, name, sig, ...)
@@ -147,13 +164,17 @@ local function motion(ped, inCar, falling, ms)
 end
 
 local function gap(reason)
+    if previous and mark%2==1 then
+        notice="Interrupted   /   Start again"
+        noticeUntil=vise.perf.now_ms()-start+6000
+    end
     if lost ~= reason then vise.log("ACE-GAP " .. reason .. " frame=" .. frame) end
     previous, lost = nil, reason
     burstUntil = 0
     lines = {"Waiting / " .. reason}
 end
 
-vise.log("ACE-START v2 | F7 case | F8 mark | F9 HUD")
+vise.log("ACE-START v3 | blind | F8 begin/end | F9 HUD")
 vise.on_tick(function()
     frame += 1
     if painted and not announced then
@@ -179,8 +200,8 @@ vise.on_tick(function()
         or (previous.hp <= 0 and hp > 0)) then gap("continuity") end
     if not previous then
         epoch += 1
-        trial, mark, recent = 1, 0, {}
-        lastLoss, lastBoneChange, lost = nil, nil, nil
+        mark = 0
+        lastBoneChange, lost = nil, nil
     end
 
     local bone = readBone(ped)
@@ -200,10 +221,16 @@ vise.on_tick(function()
         .. flag(read("PED::IS_PED_IN_MELEE_COMBAT","h->b",ped))
         .. flag(falling) .. flag(inCar)
 
-    local nextCase = vise.input.just_pressed("F7")
-    if nextCase then trial = trial % #cases + 1 end
-    local marked = nextCase or vise.input.just_pressed("F8")
-    if marked then mark += 1 end
+    local marked = vise.input.just_pressed("F8")
+    if marked then
+        mark += 1
+        notice=string.format("S%d  /  %s %d",epoch,if mark%2==1 then "Recording" else "Completed",math.ceil(mark/2))
+        noticeUntil=ms+2800
+    end
+    if hasKit then
+        local ok=pcall(showMarker,ms)
+        if not ok then hasKit=false vise.log("ACE-DISPLAY marker unavailable") end
+    end
     local dh = if previous then hp - previous.hp else 0
     local da = if previous then armor - previous.armor else 0
     local changed = previous and bone ~= previous.bone
@@ -220,33 +247,23 @@ vise.on_tick(function()
     elseif marked then event = "mark"
     elseif m.cue ~= "-" or m.edge then event = "motion" end
 
-    if dh < 0 or da < 0 then lastLoss = ms end
-    if event ~= "sample" or marked or ms - lastLogged >= m.interval then
+    if event ~= "sample" or marked or ms - lastLogged >= (if mark%2==1 then 35 else m.interval) then
         lastLogged = ms
         local physics = table.concat({"P2",m.bits,m.cue,number(m.dt,"%d"),number(m.before),
             number(m.speed),number(m.decel),number(m.body,"%.6f"),number(m.db,"%.6f"),
             number(m.vz),number(m.height),number(m.drop),number(m.fast)}, " ")
         vise.log(string.format("ACE1 %d %d %d %d %s %s %d %+.0f %.5f %+.5f %s %s %s %s %d %d %s %s %s",
-            ms,frame,epoch,mark,cases[trial],event,hp,dh,armor,da,bone,status,flags,actor,
+            ms,frame,epoch,mark,"blind",event,hp,dh,armor,da,bone,status,flags,actor,
             if lastBoneChange then ms-lastBoneChange else -1, if previous then ms-previous.ms else 0,
             if marked then "mark" else "-",guess,physics))
     end
-    if dh ~= 0 or da ~= 0 or marked or m.cue ~= "-" then
-        table.insert(recent,1,string.format("%6.1fs  %s  HP %+d  %s",
-            ms/1000,if marked then "mark" else event,dh,if m.cue ~= "-" then m.cue else guess))
-        recent[4] = nil
-    end
-    local age = if lastLoss then string.format("%.1fs ago",(ms-lastLoss)/1000) else "none"
+    -- A visible case label or recent bone can bias the independent observation.
+    local active = mark%2 == 1
     lines = {
-        string.format("ACE 2   /   %s   #%d     %.1fs", cases[trial],mark,ms/1000),
-        string.format("Health %d     Armor %.2f     Last loss %s",hp,armor,age),
-        "Bone   " .. bone .. "   Candidate? " .. guess,
-        "Ped  Car  Melee  Fall  InCar    " .. flags .. "    Source " .. actor,
-        if inCar then "Speed "..number(m.speed and m.speed*3.6,"%.1f").." km/h   Decel "..number(m.decel,"%.1f").." m/s^2   Body "..number(m.body)
-            else "Vertical "..number(m.vz).." m/s   Height "..number(m.height).." m   Drop "..number(m.drop).." m",
-        "Car contact / Ped contact / Air / Ragdoll / Land    "..m.bits,
-        recent[1] or "Waiting for a change",recent[2] or "",recent[3] or "",
-        "F7  Next case       F8  Mark       F9  Hide"
+        string.format("ACE 3    /    BLIND     S%d    %s %d",epoch,
+            if active then "Recording" else "Completed",math.ceil(mark/2)),
+        string.format("Health %d     Armor %.2f     %.1fs",hp,armor,ms/1000),
+        if active then "F8  End observation     F9  Hide" else "F8  Begin observation     F9  Hide"
     }
     previous = {ped=ped,model=model,hp=hp,armor=armor,ms=ms,bone=bone,flags=flags,source=source,guess=guess,motion=m}
 end)

@@ -36,41 +36,21 @@ def label(color, size):
 title = label("#70ead7",11)
 body = label("#f4f8fb",10)
 hint = label("#70ead7",10)
-hint.config(text="F7 Next case    F8 Mark    F9 Hide / show")
+hint.config(text="F8 Begin / end observation    F9 Hide / show")
 root.update_idletasks()
 window = user.GetParent(root.winfo_id())
 # No activation, tool window, layered, click-through.
 user.SetWindowLongW(window,-20,user.GetWindowLongW(window,-20) | 0x080800A0)
 visible, builtin, active = True, False, False
-history, last, epoch, pending = [], 0, None, ""
-def value(raw, scale=1, digits=1):
-    return "?" if raw=="?" else f"{float(raw)*scale:.{digits}f}"
+last, pending = 0, ""
 
-def movement(fields, occupied):
-    if fields[18:19] != ["P2"] or len(fields)<31:
-        return [], ""
-    bits,cue,dt,old,speed,decel,body_hp,db,vz,height,drop,fast = fields[19:31]
-    if occupied:
-        info = [
-            f"Speed {value(speed,3.6)} km/h   Decel {value(decel)} m/s²",
-            f"Body {value(body_hp,1,4)}   Change {value(db,1,4)}   Contact {bits[0]}"
-        ]
-    else:
-        info = [
-            f"Vertical {value(vz)} m/s   Above ground {value(height)} m",
-            f"Drop {value(drop)} m   Fastest vertical {value(fast)} m/s"
-        ]
-    info.append(f"Air {bits[2]}   Ragdoll {bits[3]}   Land {bits[4]}   Ped contact {bits[1]}")
-    if cue=="-":
-        return info, ""
-    if occupied:
-        return info, f"{cue} {value(old,3.6,0)}>{value(speed,3.6,0)} km/h"
-    return info, f"{cue}  {value(drop)} m"
 def consume(line):
-    global visible, builtin, active, history, last, epoch
+    global visible, builtin, active, last
     if "ACE-START " in line:
-        visible, builtin, active = True, False, True
-        history, epoch = [], None
+        visible, builtin, active = True, False, "ACE-START v3 | blind |" in line
+        title.config(text="ACE 3   /   Waiting for a fresh sample")
+        body.config(text="")
+        last = time.monotonic()
     elif "ACE-STOP" in line:
         active = False
     elif "ACE-HUD " in line:
@@ -78,34 +58,22 @@ def consume(line):
     elif "ACE-SHOW" in line or "ACE-HIDE" in line:
         visible = "ACE-SHOW" in line
     elif "ACE-GAP " in line:
-        title.config(text="ACE   /   Waiting for a fresh sample")
+        title.config(text="ACE 3   /   Interrupted")
         body.config(text="")
-    elif "ACE1 " in line:
+    elif active and "ACE1 " in line:
         fields = line.split("ACE1 ",1)[1].split()
-        if len(fields) < 17:
+        if len(fields) < 18 or fields[4] != "blind":
             return
-        ms,frame,series,mark,case,event,hp,dh,a,da,bone,state,flags,actor,age,dt,tag = fields[:17]
-        guess = fields[17].split("/")[0] if len(fields)>17 else "unknown"
-        if epoch != series:
-            history, epoch = [], series
-        info, cue = movement(fields,flags[4]=="1")
-        if event in ("loss","gain","mixed","armor","refill") or tag=="mark" or cue:
-            detail = cue or f"{event}  A {float(da):+5.1f} {guess}? {state}"
-            if tag=="mark":
-                detail = f"#{mark} "+detail
-            history = [f"{int(ms)/1000:6.1f}s HP {dh:>4} {detail}"[:50]] + history[:2]
+        try:
+            ms, segment, marker = (int(fields[k]) for k in (0,2,3))
+            hp, armor = int(fields[6]), float(fields[8])
+        except ValueError:
+            return
         last = time.monotonic()
-        name = "ACE 2" if info else "ACE"
-        title.config(text=f"{name}  /  {case.upper()}    #{mark}     {int(ms)/1000:.1f}s")
-        labels = ["ped","car","melee","fall","in car"]
-        cues = [s+("?" if v=="?" else "") for s,v in zip(labels,flags) if v!="0"]
-        body.config(text="\n".join([
-            f"Health {hp}   Armor {float(a):.1f}   Source {actor}",
-            f"Bone {bone}   Candidate {guess}?",
-            "Flags   "+(", ".join(cues) or "none"),
-            *info,
-            *(history or ["Waiting for a change"])
-        ]))
+        phase = "Recording" if marker % 2 else "Completed"
+        title.config(text=f"ACE 3  /  BLIND    S{segment}    {phase} {(marker+1)//2}")
+        body.config(text=f"Health {hp}   Armor {armor:.1f}   {ms/1000:.1f}s")
+
 def update():
     global pending
     if not user.IsWindow(hwnd):
