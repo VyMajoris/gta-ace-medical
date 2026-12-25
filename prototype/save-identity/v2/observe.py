@@ -451,14 +451,28 @@ def record_stamp():
     return info.st_ino, info.st_size, info.st_mtime_ns
 
 
+def log_position(log, stream):
+    pos = stream.tell()
+    stream.seek(max(0, pos - 256))
+    return dict(file=stamp(log), offset=pos, tail=tag(stream.read(min(pos, 256))))
+
+
 def watch(root, args, exited, panel):
     profile, current = inventory(root)
     expected = record_stamp()
     db, reset, protect_backup = open_records(DB, profile, current)
+    launch = getattr(args, "launch", None)
+    if launch and launch.profile != profile:
+        raise StorageError("Save provider changed since the observer was armed.")
     if reset:
         hold(db, reset)
     elif db["status"] == "hold" and db["candidate"]:
         db["candidate"]["historical"] = True
+    if hasattr(args, "launch"):
+        # The automatic helper spans processes. Never carry a match between them.
+        hold(db, "New game session. Waiting for a title read.")
+        db.update(started=False, player=None, skipWrite=False,
+                  cursor=launch.cursor if launch else None)
     log = root / "bin" / "vise.log"
     first = True
     change = None
@@ -486,9 +500,8 @@ def watch(root, args, exited, panel):
                 offset = f.tell()
                 chunk = f.read()
                 chunk = chunk[:chunk.rfind(b"\n") + 1]
-                pos = offset + len(chunk)
-                f.seek(max(0, pos - 256))
-                next_cursor = dict(file=stamp(log), offset=pos, tail=tag(f.read(min(pos, 256))))
+                f.seek(offset + len(chunk))
+                next_cursor = log_position(log, f)
         except (FileNotFoundError, PermissionError):
             change = None
             if panel:
@@ -497,9 +510,14 @@ def watch(root, args, exited, panel):
                 raise
             time.sleep(.5)
             continue
-        # The first pass can reconstruct evidence, never pair old events to today's files.
+        # Only a pre-launch log boundary and unchanged slot index can make the
+        # very first batch live. A late start still needs a fresh title read.
+        historical = first and not (launch and launch.slots == current and not protect_backup)
         if first:
-            note(db, "Historical scan" if args.once else "Starting observer. Catching up on historical events.")
+            if not historical:
+                note(db, "Pre-launch boundary verified. Watching from game startup.")
+            else:
+                note(db, "Historical scan" if args.once else "Starting observer. Catching up on historical events.")
             if args.spend_token and (db.get("pendingWrite") or db.get("commit")):
                 raise SystemExit("Pending save. Resume normal observation before a V2 test spend.")
             db["commit"] = None
@@ -513,7 +531,7 @@ def watch(root, args, exited, panel):
                  if "ACESAVE " in x or "save blob:" in x or "[vise-menu] Time:" in x]
         dirty = rotated or first or bool(lines) or db["slots"] != current
         waiting = bool(db.get("commit") or db["pendingWrite"])
-        change = process_batch(db, lines, current, first, now, change)
+        change = process_batch(db, lines, current, historical, now, change)
         db["cursor"] = next_cursor
         choice = panel.take() if panel else None
         applied = False

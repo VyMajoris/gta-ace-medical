@@ -6,7 +6,27 @@ Throwaway V2 experiment for [Will the proposed save identity survive a rollback 
 
 Double-click [walkthrough.html](walkthrough.html) for five guided runs and free play. Selecting a tab resets the simulation. Pickups and display names are examples. The page runs entirely in memory.
 
-## Observe offline LMB on Windows
+## Start automatically with offline LMB on Windows
+
+Use Python 3.12+ with Tk, pythonw and psutil. The [V1 probe](../README.md) must still be installed. With the game closed, run this once in PowerShell from this directory, substituting the actual LMB folder.
+
+```powershell
+.\Set-AutoStart.ps1 -GameRoot "D:\Example\LarpMoreBetter-0.8.1"
+```
+
+The installer copies the four runtime files into `%LOCALAPPDATA%\GTA-ACE-Medical\V2-startup`, adds **GTA ACE Medical V2** to the current user's Windows Startup folder and starts the helper immediately. Launch the game as usual. No launcher edits or administrator privileges are needed. Only the selected installation's `bin\larp.exe` and `bin\larp-znver5.exe` qualify.
+
+The helper records the end of the previous VISE log and the save directory index before launch. It checks for the game once a second. A new process with unchanged slots can use new events even if the first read arrived before the first poll. An existing process, changed revision at attachment or recovery from backup still requires a fresh load. The observer releases the JSON lock and the helper arms again after exit.
+
+Check `%LOCALAPPDATA%\GTA-ACE-Medical\PROTOTYPE-wipe-me\startup.log` for `Armed before launch`, the new process ID, `Pre-launch boundary verified` and the restored revision. If the first read was historical, wait for `Watching live events` and reload when safe. A silent screen alone cannot prove restoration. The helper has a single-instance lock. Do not run another observer or use the test-spend command alongside it.
+
+To stop the helper and disable future starts, run the following command or remove just the **GTA ACE Medical V2** shortcut from `shell:startup`. This leaves the installed code and JSON intact. To update the installed copy, disable it, wait for `Helper stopped` in the log and run the install command again.
+
+```powershell
+.\Set-AutoStart.ps1 -Disable
+```
+
+## Observe one session manually on Windows
 
 Use Python 3.12+ with the [V1 probe](../README.md) already running. The console needs V1's log events to tell when a load has settled. Double-click [observe.py](observe.py), choose the LMB folder containing `bin` and `data` and wait for `Watching live events`. Alternatively, run this command from this directory.
 
