@@ -158,15 +158,25 @@ def process(db, line, historical, now):
     elif event.startswith("DOUBT ") and (not c or c["settled"]):
         hold(db, "Unpaired transition")
     elif event.startswith(("READY ", "SWITCH ", "SETTLED ")):
+        who = event.split()[1].split(">")[-1]
         if event.startswith("SWITCH "):
             db.update(commit=None, pendingWrite=None)
             if c and db["status"] == "hold":
-                hold(db, "Player changed during identification. Reload to retry.")
-        who = event.split()[1].split(">")[-1]
+                # Loading another character's save can report SWITCH before SETTLED.
+                # A recovery choice already shown to the old player must expire.
+                if (c["settled"] or c.get("loadingPlayer") or c["historical"]
+                        or event.split()[1] != f"{db['player']}>{who}"):
+                    hold(db, "Player changed during identification. Reload to retry.")
+                else:
+                    c["loadingPlayer"] = who
+                    note(db, f"Awaiting {who} settlement for {c['slot']}")
         db["player"] = who if who in ("jason", "lucia") else None
         if not db["player"]:
             hold(db, "Unrecognized protagonist")
         elif c and event.startswith("SETTLED ") and not c["settled"]:
+            if c.pop("loadingPlayer", who) != who:
+                hold(db, "Conflicting players during load. Reload to retry.")
+                return
             c["settled"] = True
             row = db["slots"].get(c["slot"])
             if not row or row != c["atRead"]:

@@ -153,6 +153,50 @@ class RecoveryTests(unittest.TestCase):
         self.assertFalse(apply_choice(self.db, c, "lucia", "4"*24))
         self.assertEqual(len(self.db["snapshots"]), 2)
 
+    def test_title_read_can_settle_as_other_protagonist(self):
+        self.load(EMPTY, settle=False)
+        process_batch(self.db, ["ACESAVE CLOCK-JUMP -198548 after 23805ms", "ACESAVE DOUBT clock-back",
+                                "ACESAVE SWITCH lucia>jason"], self.slots, False, 1, None)
+        self.assertIsNone(recovery_target(self.db))
+        process_batch(self.db, ["ACESAVE SETTLED jason clock=5"], self.slots, False, 2, None)
+        self.assertTrue(apply_choice(self.db, recovery_target(self.db), "jason", "initialize"))
+        self.assertEqual(self.db["live"], START)
+        self.load(KNOWN, settle=False)
+        process_batch(self.db, ["ACESAVE SWITCH jason>lucia", "ACESAVE SETTLED lucia clock=8"],
+                      self.slots, False, 3, None)
+        self.assertEqual(self.db["status"], "matched")
+        self.assertEqual(self.db["live"], CURRENT)
+
+    def test_conflicting_player_during_load_stays_inactive(self):
+        self.load(EMPTY, settle=False)
+        process_batch(self.db, ["ACESAVE SWITCH lucia>jason", "ACESAVE SETTLED lucia clock=5"],
+                      self.slots, False, 1, None)
+        self.assertEqual(self.db["status"], "hold")
+        self.assertIsNone(recovery_target(self.db))
+
+    def test_multiple_switches_or_inconsistent_origin_during_load_cancel(self):
+        for sequence in (["jason>lucia"], ["lucia>jason", "jason>lucia"]):
+            self.db["player"] = "lucia"
+            self.load(KNOWN, settle=False)
+            lines = ["ACESAVE SWITCH " + event for event in sequence]
+            process_batch(self.db, lines + ["ACESAVE SETTLED lucia clock=5"], self.slots, False, 1, None)
+            self.assertIsNone(self.db["candidate"])
+            self.assertEqual(self.db["status"], "hold")
+
+    def test_switch_and_return_preserve_individual_spends(self):
+        spend_test_token(self.db, "lucia", 1)
+        process_batch(self.db, ["ACESAVE GAP swap", "ACESAVE GAP clear", "ACESAVE SWITCH lucia>jason",
+                                "ACESAVE SETTLED jason clock=5"], self.slots, False, 1, None)
+        self.assertEqual(self.db["live"], dict(jason=4, lucia=0))
+        spend_test_token(self.db, "jason", 4)
+        process_batch(self.db, ["ACESAVE SWITCH jason>lucia", "ACESAVE SETTLED lucia clock=8"],
+                      self.slots, False, 2, None)
+        self.assertEqual(self.db["player"], "lucia")
+        self.assertEqual(self.db["live"], dict(jason=3, lucia=0))
+        self.assertEqual(self.db["snapshots"]["3"*24]["kit"], CURRENT)
+        self.load(KNOWN)
+        self.assertEqual(self.db["live"], CURRENT)
+
     def test_no_choice_on_unknown_or_stale_read(self):
         self.assertIsNone(self.load("SARC0012"))
         self.assertIsNone(self.load(OLD, historical=True))

@@ -73,6 +73,12 @@ python .\observe.py "D:\Example\LarpMoreBetter-0.8.1" --spend-token lucia 2
 
 This spends one token from the V2 working kit at startup and resumes observation. The original snapshot stays intact. A mismatch, pending save, unverified load or empty kit prevents the spend. This is a diagnostic action. Omit the flag on ordinary launches. Verify the working count dropped to one in the JSON before loading the intended manual save. Check for the exact slot and revision and a transition back to two after the live marker. No V1 confirmation is needed.
 
+## Loading another protagonist's save
+
+A fresh title read can be followed by one character change before the game settles. V2 checks the departing player, waits for the arriving player to match the settled sample and rechecks the exact slot revision. Repeated or conflicting changes leave spending on hold. Switching while a recovery choice is open expires the choice.
+
+To test free switching, stay on a single matched save. Spend one simulated token as one protagonist, switch to the other, spend one there and switch back. Check both counts at every step and confirm the original manual snapshot is unchanged. Loading a different manual save exercises a separate path because it restores both counts from that revision.
+
 ## First autosave after a manual load
 
 V1 logs `SAVE-LOST` when it discards its previous queue on entering doubt. The original V2 also suppressed the next submission. This left autosave v706 without a kit even though the manual load had already settled. V2 now clears outstanding pairs on that event and reserves the one-write skip for `SAVE-MERGED`, which announces multiple writes in the following submission. The four-second autosave window is unchanged. Earlier unbound revisions remain unbound.
