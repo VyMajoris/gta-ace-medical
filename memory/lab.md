@@ -108,7 +108,9 @@ Marker retention failed. Committing held records 30–33 pushed 7 out of the 24-
 
 **Earlier record restored live.** Autosave v753 held J4/L4. Loading the 14:59 manual save suspended spending until the owner confirmed the earlier record in Field Care. The external JSON matched SARC0009 v2 at J4/L2 and recorded Lucia's confirmation. Its `sourceRevision` references the separate v1 snapshot from the same directory, which still holds J4/L2 and its original save evidence. The first subsequent autosave, v754, recorded J4/L2. All eleven manual revision identifiers stayed unchanged.
 
-**Next live check.** Verify V2 is watching the current game. When safe to discard unsaved progress, load the 15:27 manual save and wait ten seconds without V1 keys or manual writes. Expect SARC0010 v2 to restore J4/L1 automatically without a Field Care prompt. Verify that both SARC0009 records still hold J4/L2. An unidentifiable save stays on hold. For a new campaign, establish and load a distinct revision first. The external Windows companion handles simulated tokens only.
+**Known revision after relaunch, 2026-12-25.** VISE observed the 15:27 read before V2 was running. Starting the observer later left the historical read on hold with the previous J4/L2 inactive. The J4/L1 snapshot and both linked J4/L2 records were intact. An in-memory replay of the same events stayed on hold as historical and restored J4/L1 as live. Check the game process and `Watching live events` each session before requesting a load. A missing prompt alone cannot prove restoration.
+
+**Next live check.** With V2 watching the current game, wait until safe to discard unsaved progress. Reload the 15:27 manual save and wait ten seconds without V1 keys or manual writes. Expect SARC0010 v2 to restore J4/L1 automatically without a Field Care prompt. Verify that both SARC0009 records still hold J4/L2. An unidentifiable save stays on hold. For a new campaign, establish and load a distinct revision first. The external Windows companion handles simulated tokens only.
 
 ## Bleeding controls
 
